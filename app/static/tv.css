@@ -1,6 +1,12 @@
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/static/vendor/inter-latin-400-normal.woff2") format("woff2"),url("/static/vendor/inter-latin-400-normal.woff") format("woff");unicode-range:U+0000-024F,U+2000-206F,U+20AC,U+2212;}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/static/vendor/inter-cyrillic-400-normal.woff2") format("woff2"),url("/static/vendor/inter-cyrillic-400-normal.woff") format("woff");unicode-range:U+0400-052F,U+2116;}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/static/vendor/inter-latin-600-normal.woff2") format("woff2"),url("/static/vendor/inter-latin-600-normal.woff") format("woff");unicode-range:U+0000-024F,U+2000-206F,U+20AC,U+2212;}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url("/static/vendor/inter-cyrillic-600-normal.woff2") format("woff2"),url("/static/vendor/inter-cyrillic-600-normal.woff") format("woff");unicode-range:U+0400-052F,U+2116;}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/static/vendor/inter-latin-700-normal.woff2") format("woff2"),url("/static/vendor/inter-latin-700-normal.woff") format("woff");unicode-range:U+0000-024F,U+2000-206F,U+20AC,U+2212;}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url("/static/vendor/inter-cyrillic-700-normal.woff2") format("woff2"),url("/static/vendor/inter-cyrillic-700-normal.woff") format("woff");unicode-range:U+0400-052F,U+2116;}
 /* Local TV layout; no external dependencies. */
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;font-family:Inter,Arial,sans-serif}
 body{overflow:hidden}
 #board{height:100vh;padding:1.05vw;display:flex;flex-direction:column;overflow-wrap:break-word;line-height:1.18}
 body>aside{height:30px;overflow:hidden}

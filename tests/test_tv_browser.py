@@ -92,13 +92,16 @@ def test_fullhd_4k(browser_page):
     page.goto("http://demo.test/display/demo")
     page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
     page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
+    page.evaluate("async()=>{await document.fonts.ready; await new Promise(requestAnimationFrame);}")
     for width,height in [(1920,1080),(3840,2160)]:
         page.set_viewport_size({"width":width,"height":height})
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
         expect(page.locator("tbody tr")).to_have_count(9)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
-        assert page.locator("table").bounding_box()["y"]+page.locator("table").bounding_box()["height"] <= page.locator("footer").bounding_box()["y"]
-        assert page.locator("footer").bounding_box()["y"]+page.locator("footer").bounding_box()["height"] <= height
+        bounds=page.evaluate('()=>({table:document.querySelector("table").getBoundingClientRect().bottom,footer:document.querySelector("footer").getBoundingClientRect().top,bottom:document.querySelector("footer").getBoundingClientRect().bottom})')
+        assert bounds["table"]<=bounds["footer"]
+        assert bounds["bottom"]<=height
         assert page.locator("tbody tr").first.locator(".interval").all_text_contents()==["08:00–12:00","13:00–16:00"]
     assert not errors
 
@@ -232,4 +235,30 @@ def test_theme_alignment(browser_page):
         assert abs(heading["x"]+heading["width"]/2-cell["x"]-cell["width"]/2)<1
         assert page.locator(f"thead th:nth-child({index})").evaluate("(e)=>getComputedStyle(e).textAlign")=="center"
         assert page.locator(f"tbody tr:first-child td:nth-child({index}) .interval").first.evaluate("(e)=>getComputedStyle(e).textAlign")=="center"
+    assert not errors
+
+
+def test_local_inter_font(browser_page):
+    page,errors=browser_page
+    vendor=Path(os.environ["ADMIN_VENDOR_DIR"])
+    data=payload()
+    html='<meta charset="utf-8"><link rel="stylesheet" href="/static/tv.css"><div id="board" data-preview="true" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(data,ensure_ascii=False)+'</script><script src="/static/tv.js"></script>'
+    def route(r):
+        path=r.request.url.split("http://demo.test",1)[1]
+        if path=="/display/demo":
+            r.fulfill(body=html,content_type="text/html; charset=utf-8")
+        elif path.startswith("/static/vendor/inter-"):
+            r.fulfill(body=(vendor/path.rsplit("/",1)[1]).read_bytes(),content_type="font/woff2" if path.endswith("woff2") else "font/woff")
+        elif path in ("/static/tv.js","/static/tv.css"):
+            r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_text(),content_type="application/javascript" if path.endswith(".js") else "text/css")
+        else:
+            r.fulfill(status=404)
+    page.route("http://demo.test/**",route)
+    page.goto("http://demo.test/display/demo")
+    assert page.evaluate("async()=>{await document.fonts.load('400 28px Inter','Врач');return Array.from(document.fonts).some(f=>f.family==='Inter'&&f.status==='loaded'&&f.unicodeRange.includes('400'));}")
+    page.evaluate("()=>document.fonts.ready")
+    table=page.locator("table").bounding_box()
+    footer=page.locator("footer").bounding_box()
+    assert table["y"]+table["height"]<=footer["y"]
+    assert footer["y"]+footer["height"]<=1080
     assert not errors
