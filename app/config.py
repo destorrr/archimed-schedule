@@ -15,6 +15,8 @@ class Settings:
     db_user: str = "schedule"
     demo_http: bool = False
     demo_http_allowed_ips: tuple[str, ...] = ("127.0.0.1", "::1")
+    production_http: bool = False
+    production_http_allowed_networks: tuple[str, ...] = ()
     app_bind: str = "127.0.0.1"
     trusted_proxy_ips: tuple[str, ...] = ("127.0.0.1", "::1")
     production_approved: bool = False
@@ -24,9 +26,19 @@ class Settings:
         if self.mode not in ("DEMO","PRODUCTION"):
             raise ValueError("Допустимы DEMO и PRODUCTION")
         if self.mode=="PRODUCTION" and (not self.production_approved or self.demo_http or self.db_name!="schedule_production"):
-            raise ValueError("PRODUCTION требует явного допуска, отдельной БД schedule_production и HTTPS") 
+            raise ValueError("PRODUCTION требует явного допуска, отдельной БД schedule_production и DEMO_HTTP=false") 
         if self.mode=="DEMO" and self.db_name=="schedule_production":
             raise ValueError("DEMO не может использовать production БД")
+        if self.production_http:
+            if self.mode != "PRODUCTION" or not self.production_http_allowed_networks:
+                raise ValueError("PRODUCTION_HTTP требует PRODUCTION и список доверенных сетей")
+            bind = ip_address(self.app_bind)
+            if bind.is_unspecified or bind.is_multicast:
+                raise ValueError("PRODUCTION_HTTP требует конкретный локальный APP_BIND")
+            for value in self.production_http_allowed_networks:
+                network = ip_network(value, strict=True)
+                if network.prefixlen == 0 or network.is_multicast:
+                    raise ValueError("PRODUCTION_HTTP_ALLOWED_NETWORKS: запрещены все адреса и multicast")
         for value in self.trusted_proxy_ips:
             network = ip_network(value, strict=True)
             if network.prefixlen == 0:
@@ -56,6 +68,8 @@ class Settings:
             production_approved=os.getenv("MIS_PRODUCTION_APPROVED","false")=="true",
             demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
             demo_http_allowed_ips=tuple(x.strip() for x in os.getenv("DEMO_HTTP_ALLOWED_IPS", "127.0.0.1,::1").split(",") if x.strip()),
+            production_http=os.getenv("PRODUCTION_HTTP","false").lower()=="true",
+            production_http_allowed_networks=tuple(x.strip() for x in os.getenv("PRODUCTION_HTTP_ALLOWED_NETWORKS","").split(",") if x.strip()),
             app_bind=os.getenv("APP_BIND", "127.0.0.1"),
             trusted_proxy_ips=tuple(x.strip() for x in os.getenv("TRUSTED_PROXY_IPS", "127.0.0.1,::1").split(",") if x.strip()),
             mode=os.getenv("APP_MODE", "DEMO").upper(),

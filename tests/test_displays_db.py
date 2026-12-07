@@ -96,7 +96,11 @@ def test_draft_preview_does_not_save(state):
     with Session(engine) as db:
         d=db.get(Display,int(path.rsplit("/",1)[1]))
         assert d.style=={} and not d.enabled and d.filters["buildings"]==[]
-    assert "DEMO unsaved" not in c.get(path+"/preview").text
+    saved=c.get(path+"/preview")
+    assert "DEMO unsaved" not in saved.text
+    assert saved.headers["X-Frame-Options"]=="DENY"
+    assert c.get(path+"/preview?embedded=true").headers["X-Frame-Options"]=="SAMEORIGIN"
+    assert c.get(path).headers["X-Frame-Options"]=="DENY"
 
 
 def test_draft_logo_saved_only_with_form(state):
@@ -128,6 +132,8 @@ def test_create_wizard_atomic_and_scoped(state):
     data={"csrf":token,"name":"DEMO wizard","slug":"wizard-board","days":[str(i) for i in range(7)],"override_heading":"on","style_heading":"DEMO draft"}
     assert c.get(path).status_code==200
     assert c.get(path+"/preview").status_code==200
+    assert c.get(path+"/preview").headers["X-Frame-Options"]=="SAMEORIGIN"
+    assert c.get(foreign+"/preview").status_code==403
     assert c.get(foreign).status_code==403
     assert c.post(foreign+"/preview-draft",data=data).status_code==403
     assert c.post(foreign+"/form",data=data).status_code==403

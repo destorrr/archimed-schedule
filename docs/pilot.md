@@ -4,14 +4,14 @@
 
 ## 1. Подготовить отдельную Linux VM
 
-Ubuntu/Debian, 2 vCPU, 4 ГБ RAM, 30 ГБ SSD, Docker Engine и Compose. Не устанавливать на сервер SQL Server. Настроить локальную сеть, DNS, доверенный HTTPS reverse proxy, ограничить доступ LAN/VPN. Скопировать .env.example в .env с правами 600, задать уникальный POSTGRES_PASSWORD. Сначала APP_MODE=DEMO.
+Ubuntu/Debian, 2 vCPU, 4 ГБ RAM, 30 ГБ SSD, Docker Engine и Compose. Не устанавливать на сервер SQL Server. Настроить локальную сеть, DNS, ограничить доступ LAN/VPN. Скопировать .env.example в .env с правами 600, задать уникальный POSTGRES_PASSWORD. Сначала APP_MODE=DEMO.
 
 ```sh
 docker compose up -d --build --wait
 docker compose exec schedule-app python -m app.cli create-admin --login admin
 ```
 
-Администрирование через HTTPS. Настройте TRUSTED_PROXY_IPS по [инструкции](deployment.md#доверенный-https-reverse-proxy-d2); не используйте FORWARDED_ALLOW_IPS=*. Для ТВ разрешить HTTP только в доверенной сети. Проверить readiness и резервирование по deployment.md.
+Администрирование и ТВ по HTTP в доверенной LAN/VPN согласно [инструкции](deployment.md#production-по-http-без-сертификатов-веб-сервера-q54); HTTPS reverse proxy опционален. Для начального DEMO сохраняется локальный HTTP через loopback/SSH-туннель. Проверить readiness и резервирование по deployment.md.
 
 ## 2. Предварительная проверка МИС
 
@@ -43,7 +43,7 @@ python -m integration.archimed.preflight --confirm-read-only
 
 ## Подготовленный runtime (не запускать до допуска)
 
-Код выбора источника требует APP_MODE=PRODUCTION, MIS_PRODUCTION_APPROVED=true, MIS_PREFLIGHT_ENABLED=true, POSTGRES_DB=schedule_production, DEMO_HTTP=false и реквизиты МИС. Использовать отдельный Compose-проект и новый том. Маркер режима защищает от смешивания; не переносить DEMO-дамп в production. До проверки отсутствий, TLS и прав DBA запуск PRODUCTION не разрешён. Страница синхронизации предусматривает проверку МИС только администратором, с CSRF и безопасным статусом.
+Код выбора источника требует APP_MODE=PRODUCTION, MIS_PRODUCTION_APPROVED=true, MIS_PREFLIGHT_ENABLED=true, POSTGRES_DB=schedule_production, DEMO_HTTP=false и реквизиты МИС. Для HTTP в production явно задать PRODUCTION_HTTP=true, конкретный APP_BIND и разрешённые сети по deployment.md. Использовать отдельный Compose-проект и новый том. Маркер режима защищает от смешивания; не переносить DEMO-дамп в production. До проверки отсутствий, TLS и прав DBA запуск PRODUCTION не разрешён. Страница синхронизации предусматривает проверку МИС только администратором, с CSRF и безопасным статусом.
 
 
 ## Docker-образ с ODBC
@@ -74,7 +74,7 @@ Overlay передаёт CA через BuildKit secret, не через build co
 
 ## Практическая приёмка DEMO (перед подключением МИС)
 
-1. Запустить три контейнера по README; создать администратора CLI и настроить доверенный HTTPS reverse proxy.
+1. Запустить три контейнера по README; создать администратора CLI и настроить локальный доступ DEMO по deployment.md.
 2. В /admin создать тестовую организацию. В справочниках назначить ей синтетический корпус. Проверить успешную синхронизацию.
 3. В карточке организации создать экран с уникальной ссылкой, выбрать корпус, сохранить настройки, включить экран. Открыть предпросмотр и публичную ссылку на ТВ. Проверить отображение и смену страниц.
 4. Изменить оформление, убедиться, что ТВ применяет его без перезагрузки. Имитировать сбой DEMO в разделе синхронизации и убедиться, что последний снимок сохранился.
