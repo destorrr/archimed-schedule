@@ -231,7 +231,8 @@ def sync_status(request: Request):
         user, s = current_user(db, request)
         state = db.get(SyncState, "schedule")
         runs = db.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all() if user.role == "admin" else []
-        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs)
+        from app.retention import settings, LABELS
+        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS)
         db.commit()
         return response
 
@@ -263,5 +264,24 @@ def update_sync_interval(request: Request, csrf: str = Form(), seconds: int = Fo
         stmt = insert(SystemSetting).values(key="sync_interval_seconds", value=str(seconds))
         db.execute(stmt.on_conflict_do_update(index_elements=["key"], set_={"value": str(seconds)}))
         audit(db, actor, "sync.interval", None)
+        db.commit()
+    return redirect("/admin/sync")
+
+
+@router.post("/sync/retention")
+def update_retention(request: Request, csrf: str = Form(), sync: int = Form(), errors: int = Form(), audit_days: int = Form(), heartbeat: int = Form()):
+    from app.models import SystemSetting
+    from sqlalchemy.dialects.postgresql import insert
+    with Session(request.app.state.engine) as db:
+        actor,s=current_user(db,request)
+        require_admin(actor)
+        csrf_check(s,csrf)
+        values={"sync":sync,"errors":errors,"audit":audit_days,"heartbeat":heartbeat}
+        if any(not 1<=days<=3650 for days in values.values()):
+            raise HTTPException(422,"Срок хранения: 1–3650 дней")
+        for key,days in values.items():
+            stmt=insert(SystemSetting).values(key="retention_"+key+"_days",value=str(days))
+            db.execute(stmt.on_conflict_do_update(index_elements=["key"],set_={"value":str(days)}))
+        audit(db,actor,"retention.update",None)
         db.commit()
     return redirect("/admin/sync")

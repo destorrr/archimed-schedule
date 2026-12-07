@@ -37,3 +37,16 @@ def test_tv_api_heartbeat(state):
     assert c.post(f"/admin/displays/{did}/toggle",data={"csrf":token},follow_redirects=False).status_code==303
     disabled=c.get(url+"/snapshot").json()
     assert set(disabled)=={"enabled","version"} and not disabled["enabled"]
+
+
+def test_database_unavailable_shell(state,monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    import app.display_routes as routes
+    c,_=state
+    def unavailable(*args):
+        raise OperationalError("synthetic",{},Exception("synthetic"))
+    monkeypatch.setattr(routes,"lookup",unavailable)
+    r=c.get("/display/demo-tv")
+    assert r.status_code==200 and '"unavailable": true' in r.text
+    r=c.get("/api/displays/demo-tv/snapshot")
+    assert r.status_code==503 and "synthetic" not in r.text

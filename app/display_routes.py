@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import Response, JSONResponse
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError, TimeoutError as DBTimeout
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from app.models import Display, DisplayTemplate, Organization, DisplayHeartbeat
@@ -38,17 +39,23 @@ def payload(db,d):
 
 @router.get("/display/{slug}")
 def display_page(request:Request,slug:str):
-    with Session(request.app.state.engine) as db:
-        d=lookup(db,slug)
-        body=payload(db,d)
-        response=templates.TemplateResponse(request=request,name="tv.html",context={"initial":body,"slug":slug})
-        response.headers.update(HEADERS)
-        return response
+    try:
+        with Session(request.app.state.engine) as db:
+            body=payload(db,lookup(db,slug))
+    except (OperationalError, DBTimeout):
+        # Only a transient database failure may use a previously stored snapshot.
+        body={"enabled":False,"unavailable":True,"version":"unavailable"}
+    response=templates.TemplateResponse(request=request,name="tv.html",context={"initial":body,"slug":slug})
+    response.headers.update(HEADERS)
+    return response
 
 @router.get("/api/displays/{slug}/snapshot")
 def api_snapshot(request:Request,slug:str):
-    with Session(request.app.state.engine) as db:
-        return JSONResponse(payload(db,lookup(db,slug)),headers=HEADERS)
+    try:
+        with Session(request.app.state.engine) as db:
+            return JSONResponse(payload(db,lookup(db,slug)),headers=HEADERS)
+    except (OperationalError, DBTimeout):
+        return JSONResponse({"detail":"Расписание временно недоступно"},status_code=503,headers=HEADERS)
 
 @router.post("/api/displays/{slug}/heartbeat")
 def heartbeat(request:Request,slug:str):

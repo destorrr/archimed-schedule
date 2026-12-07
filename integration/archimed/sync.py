@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.retention import cleanup
 from app.db import build_engine
 from app.models import MisSchedule, SyncRun, SyncState, SystemSetting, MisDoctor, MisRoom, MisBuilding
 from integration.archimed.directories import DemoDirectories, sync_directories, due
@@ -94,6 +95,10 @@ def main():
                               trigger="manual" if args.once else "scheduled")
             if args.once:
                 return 0 if result == "success" else 1
+            try:
+                cleanup(engine)
+            except Exception:
+                log.warning("Очистка журналов не выполнена")
             failures = min(5, failures+1) if result == "error" else 0
             try:
                 delay = interval(engine)
