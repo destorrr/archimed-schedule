@@ -1,0 +1,53 @@
+x-app-env: &app-env
+  APP_MODE: ${APP_MODE:-DEMO}
+  DB_HOST: schedule-db
+  POSTGRES_DB: ${POSTGRES_DB:-schedule}
+  POSTGRES_USER: ${POSTGRES_USER:-schedule}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+services:
+  schedule-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-schedule}
+      POSTGRES_USER: ${POSTGRES_USER:-schedule}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - schedule-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  schedule-app:
+    image: archimed-schedule:local
+    build: .
+    environment: *app-env
+    depends_on:
+      schedule-db:
+        condition: service_healthy
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=7)"]
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped
+
+  schedule-sync:
+    image: archimed-schedule:local
+    build: .
+    environment: *app-env
+    depends_on:
+      schedule-app:
+        condition: service_healthy
+    command: ["python", "-m", "integration.archimed.sync"]
+    restart: unless-stopped
+
+volumes:
+  schedule-db-data:
