@@ -29,6 +29,23 @@ RUN test "$ACCEPT_ODBC_EULA" = Y \
     && rm -rf /var/lib/apt/lists/*
 USER schedule
 
+# Optional locally built image with an organization-specific root CA.
+# Build secret is supplied by the operator; no CA file enters the build context.
+FROM production AS production-ca
+USER root
+ARG MIS_CA_SHA256
+RUN --mount=type=secret,id=mis_ca,required=true \
+    test -n "$MIS_CA_SHA256" \
+    && test "$(sha256sum /run/secrets/mis_ca | cut -d ' ' -f 1)" = "$MIS_CA_SHA256" \
+    && test -s /run/secrets/mis_ca \
+    && test "$(grep -c '^-----BEGIN CERTIFICATE-----$' /run/secrets/mis_ca)" = 1 \
+    && ! grep -q 'PRIVATE KEY' /run/secrets/mis_ca \
+    && openssl x509 -in /run/secrets/mis_ca -noout -checkend 0 \
+    && openssl x509 -in /run/secrets/mis_ca -noout -ext basicConstraints | grep -q 'CA:TRUE' \
+    && install -m 0644 /run/secrets/mis_ca /usr/local/share/ca-certificates/mis-root.crt \
+    && update-ca-certificates
+USER schedule
+
 # Default docker build remains DEMO; production must be selected explicitly.
 FROM demo AS default
 
