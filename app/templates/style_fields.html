@@ -1,5 +1,5 @@
-{% macro fields(values,labels,overrides=None,defaults={}) %}
-{% for key,label in labels.items() %}
+{% macro fields(values,labels,overrides=None,defaults={},keys=None) %}
+{% for key,label in labels.items() if keys is none or key in keys %}
 <div class="setting-field">
 {% if overrides is not none %}<label><input class="form-check-input" type="checkbox" name="override_{{ key }}" {% if key in overrides %}checked{% endif %}> Индивидуальная настройка</label>{% endif %}
 <label>{{ label }}

@@ -135,6 +135,14 @@ if(!preview&&current.unavailable===true){
     var cached=recover();
     if(cached)current=cached;
 }else if(!preview)remember(current);
+if(preview&&root.getAttribute("data-embedded")==="true"){
+    window.addEventListener("message",function(event){
+        if(event.origin!==window.location.origin||event.source!==window.parent||!event.data||event.data.type!=="schedule-draft")return;
+        var next=event.data.payload;
+        if(!next||!next.enabled||!next.style||!next.data)return;
+        current=next;page=0;render();rotate();
+    });
+}
 window.addEventListener("resize",function(){page=0;render();rotate();});
 render();rotate();
 // Older TV browsers use Arial; remeasure after a supported webfont finishes loading.
