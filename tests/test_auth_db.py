@@ -303,3 +303,31 @@ def test_concurrent_admin_disable(state):
             assert sorted([one.result(timeout=10),two.result(timeout=10)])==[303,401]
     with Session(c.app.state.engine) as db:
         assert db.scalar(select(func.count()).select_from(User).where(User.role=="admin",User.active.is_(True)))==1
+
+
+def test_successful_logins_do_not_exhaust_limit(state):
+    c,_=state
+    for _ in range(6):
+        token=login(c,"demo-admin")
+        assert c.get("/admin").status_code==200
+        assert c.post("/admin/logout",data={"csrf":token},follow_redirects=False).status_code==303
+
+
+def test_successful_login_resets_counter(state):
+    c,_=state
+    def failures():
+        token=csrf(c.get("/admin/login"))
+        for _ in range(4):
+            assert c.post("/admin/login",data={"login":"demo-admin","password":"wrong","csrf":token}).status_code==401
+    failures()
+    token=login(c,"demo-admin")
+    c.post("/admin/logout",data={"csrf":token},follow_redirects=False)
+    failures()
+
+
+def test_ip_limit_counts_failures_across_logins(state):
+    c,_=state
+    token=csrf(c.get("/admin/login"))
+    for i in range(30):
+        assert c.post("/admin/login",data={"login":f"unknown-{i}","password":"wrong","csrf":token}).status_code==401
+    assert c.post("/admin/login",data={"login":"demo-admin","password":"synthetic-test-password","csrf":token}).status_code==429

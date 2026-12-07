@@ -7,7 +7,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import (COOKIE, DUMMY, consume_attempt, csrf_check, current_user, digest,
+from app.auth import (COOKIE, DUMMY, check_login_limit, record_login_failure, clear_login_failures, csrf_check, current_user, digest,
                       hash_password, issue_session, normalize_login, now, require_admin,
                       require_transport, scoped_organization, session_for, verify_password)
 from app.models import AuditLog, AuthSession, Organization, User
@@ -69,28 +69,30 @@ def login(request: Request, login: str = Form(), password: str = Form(), csrf: s
         if s.user_id is not None:
             raise HTTPException(403, "Сеанс уже авторизован")
         ip = request.client.host if request.client else "unknown"
-        if not consume_attempt(db, digest("ip:" + ip)):
-            raise HTTPException(429, "Слишком много попыток. Повторите позже.")
         try:
             name = normalize_login(login)
         except ValueError:
             name = ""
-        if name and not consume_attempt(db, digest("login:" + name)):
-            raise HTTPException(429, "Слишком много попыток. Повторите позже.")
+        ip_key = digest("ip:" + ip)
+        login_key = digest("login:" + name) if name else None
         # Serialize new sessions with account revocation and password changes.
         db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
         s = session_for(db, request)
         csrf_check(s, csrf)
         if s.user_id is not None:
             raise HTTPException(403, "Сеанс уже авторизован")
+        check_login_limit(db, ip_key, login_key)
         user = db.scalar(select(User).where(User.login == name))
         valid = verify_password(user.password_hash if user else DUMMY, password)
         if not user or not valid or not user.active:
+            record_login_failure(db, ip_key, login_key)
             raise HTTPException(401, "Неверный логин или пароль")
         if user.role == "responsible":
             org = db.get(Organization, user.organization_id)
             if not org or not org.active:
+                record_login_failure(db, ip_key, login_key)
                 raise HTTPException(401, "Неверный логин или пароль")
+        clear_login_failures(db, login_key)
         db.delete(s)
         response = redirect("/admin")
         issue_session(db, response, request, user.id)
