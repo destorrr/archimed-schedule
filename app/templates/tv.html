@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Расписание врачей</title><link rel="stylesheet" href="/static/tv.css"></head><body>
-{% if preview %}<aside style="padding:.4em 1em;font-size:14px;background:#eee;color:#172033">Предпросмотр сохранённых настроек · не влияет на состояние ТВ · <a href="/admin/displays/{{ display_id }}">Вернуться к настройкам</a></aside>{% endif %}
-<div id="board" data-slug="{{ slug }}" {% if preview %}data-preview="true"{% endif %}>
+{% if preview and not embedded %}<aside style="padding:.4em 1em;font-size:14px;background:#eee;color:#172033">Предпросмотр сохранённых настроек · не влияет на состояние ТВ · <a href="/admin/displays/{{ display_id }}">Вернуться к настройкам</a></aside>{% endif %}
+<div id="board" data-slug="{{ slug }}" {% if preview %}data-preview="true" {% if embedded %}data-embedded="true"{% endif %}{% endif %}>
 {% if initial.enabled %}<h1>{{ initial.style.heading }}</h1>{% for row in initial.data.rows[:initial.style.rows] %}<p>{{ row.doctor }} — {{ row.room }}</p>{% endfor %}{% else %}<h1>Информационное табло временно недоступно</h1>{% endif %}
 </div><script type="application/json" id="initial">{{ initial|tojson }}</script><script src="/static/tv.js"></script></body></html>

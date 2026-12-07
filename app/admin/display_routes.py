@@ -146,7 +146,9 @@ def edit(request:Request,display_id:int):
         from types import SimpleNamespace
         order_display=SimpleNamespace(organization_id=d.organization_id,filters={**d.filters,"sort":"manual"})
         order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
-        response=page(request,"display_edit.html",user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        from app.models import MisSpecialty
+        specialties=dict(db.execute(select(MisSpecialty.source_id,MisSpecialty.name)).all())
+        response=page(request,"display_edit.html",specialties=specialties,user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 
@@ -236,7 +238,7 @@ def update_template(request:Request,template_id:int,csrf:str=Form(),name:str=For
     return redirect(f"/admin/organizations/{org_id}/templates")
 
 @router.get("/displays/{display_id}/preview")
-def preview(request:Request,display_id:int):
+def preview(request:Request,display_id:int,embedded:bool=False):
     with Session(request.app.state.engine) as db:
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
@@ -246,10 +248,36 @@ def preview(request:Request,display_id:int):
         initial={"enabled":True,"version":"preview","date":today.isoformat(),
                  "style":style,"data":snapshot(db,d,today),
                  "logo_url":f"/admin/displays/{d.id}/logo" if d.logo else None}
-        response=page(request,"tv.html",initial=initial,slug=d.slug,preview=True,display_id=d.id)
+        response=page(request,"tv.html",initial=initial,slug=d.slug,preview=True,embedded=embedded,display_id=d.id)
         db.commit()
         return response
 
+
+@router.post("/displays/{display_id}/preview-draft")
+async def preview_draft(request:Request,display_id:int):
+    from types import SimpleNamespace
+    from integration.archimed.source import clinic_today
+    from fastapi.responses import JSONResponse
+    async with request.form(max_fields=5000) as form:
+        with Session(request.app.state.engine) as db:
+            user,s=current_user(db,request)
+            d=get_display(db,user,display_id)
+            csrf_check(s,str(form.get("csrf","")))
+            try:
+                style=form_style(form,overrides=True)
+                filters=form_filters(form)
+                tid=int(form["template_id"]) if form.get("template_id") else None
+            except (ValueError,TypeError):
+                raise HTTPException(422,"Некорректные настройки") from None
+            template=get_template(db,d.organization_id,tid)
+            validate_filters(db,d.organization_id,filters,Filters.model_validate(d.filters))
+            draft=SimpleNamespace(organization_id=d.organization_id,style=style,filters=filters.model_dump())
+            today=clinic_today()
+            result={"enabled":True,"version":"draft","date":today.isoformat(),
+                    "style":effective_style(draft,template),"data":snapshot(db,draft,today),
+                    "logo_url":f"/admin/displays/{d.id}/logo" if d.logo else None}
+            db.commit()
+            return JSONResponse(result,headers={"Cache-Control":"no-store"})
 
 @router.post("/displays/{display_id}/form")
 async def save_form(request:Request,display_id:int):

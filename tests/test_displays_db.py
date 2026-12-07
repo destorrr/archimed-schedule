@@ -77,3 +77,23 @@ def test_form_logo_preview(state):
     assert "DEMO Врач Первый" not in c.get("/display/demo-visual").text
     assert c.post(path+"/logo/remove",data={"csrf":token},follow_redirects=False).status_code==303
     assert c.get("/display/demo-visual/logo").status_code==404
+
+
+def test_draft_preview_does_not_save(state):
+    c,(a,b)=state
+    engine=c.app.state.engine
+    assert sync_directories(engine,DemoDirectories())=="success"
+    with Session(engine) as db:
+        db.add_all([OrganizationBuilding(building_id=1,organization_id=a),OrganizationBuilding(building_id=2,organization_id=b)])
+        db.commit()
+    token=login(c,"demo-resp")
+    path=c.post(f"/admin/organizations/{a}/displays",data={"csrf":token,"name":"DEMO draft","slug":"draft-board"},follow_redirects=False).headers["location"]
+    data={"csrf":token,"days":[str(i) for i in range(7)],"buildings":"1","override_heading":"on","style_heading":"DEMO unsaved"}
+    response=c.post(path+"/preview-draft",data=data)
+    assert response.status_code==200 and response.json()["style"]["heading"]=="DEMO unsaved"
+    assert c.post(path+"/preview-draft",data={**data,"buildings":"2"}).status_code==403
+    assert c.post(path+"/preview-draft",data={**data,"csrf":"bad"}).status_code==403
+    with Session(engine) as db:
+        d=db.get(Display,int(path.rsplit("/",1)[1]))
+        assert d.style=={} and not d.enabled and d.filters["buildings"]==[]
+    assert "DEMO unsaved" not in c.get(path+"/preview").text
