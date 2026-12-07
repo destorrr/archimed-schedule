@@ -136,5 +136,8 @@ if(!preview&&current.unavailable===true){
     if(cached)current=cached;
 }else if(!preview)remember(current);
 window.addEventListener("resize",function(){page=0;render();rotate();});
-render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);if(!preview)poll();
+render();rotate();
+// Older TV browsers use Arial; remeasure after a supported webfont finishes loading.
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){page=0;render();rotate();});}
+setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);if(!preview)poll();
 }());

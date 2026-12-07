@@ -1,9 +1,12 @@
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /assets
-RUN npm pack --ignore-scripts bootstrap@5.3.8 htmx.org@2.0.4 \
-    && mkdir bootstrap htmx vendor \
+RUN npm pack --ignore-scripts bootstrap@5.3.8 htmx.org@2.0.4 @fontsource/inter@5.2.5 \
+    && mkdir bootstrap htmx inter vendor \
     && tar -xzf bootstrap-5.3.8.tgz -C bootstrap --strip-components=1 \
     && tar -xzf htmx.org-2.0.4.tgz -C htmx --strip-components=1 \
+    && tar -xzf fontsource-inter-5.2.5.tgz -C inter --strip-components=1 \
+    && for subset in latin cyrillic; do for weight in 400 600 700; do cp inter/files/inter-$subset-$weight-normal.woff* vendor/ || exit 1; done; done \
+    && cp inter/LICENSE vendor/inter-LICENSE.txt \
     && cp bootstrap/dist/css/bootstrap.min.css vendor/ \
     && cp htmx/dist/htmx.min.js vendor/ \
     && cp bootstrap/LICENSE vendor/bootstrap-LICENSE.txt \

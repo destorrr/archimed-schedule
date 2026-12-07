@@ -36,6 +36,9 @@ jobs:
           curl --fail --silent http://127.0.0.1:8000/static/vendor/bootstrap.min.css -o /tmp/bootstrap.css
           curl --fail --silent http://127.0.0.1:8000/static/vendor/htmx.min.js -o /tmp/htmx.js
           test -s /tmp/bootstrap.css && test -s /tmp/htmx.js
+          curl --fail --silent http://127.0.0.1:8000/static/vendor/inter-cyrillic-400-normal.woff2 -o /tmp/inter.woff2
+          test -s /tmp/inter.woff2
+          curl --fail --silent http://127.0.0.1:8000/static/vendor/inter-LICENSE.txt | grep -qi 'SIL OPEN FONT LICENSE'
           docker compose exec -T schedule-app alembic check
           docker compose exec -T schedule-app alembic upgrade head
           docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0007_heartbeat
