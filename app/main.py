@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -28,6 +30,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Электронное расписание врачей", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # Never echo submitted passwords, tokens or arbitrary form values.
+        return JSONResponse({"detail":"Некорректные параметры запроса"},status_code=422,
+                            headers={"Cache-Control":"no-store"})
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError):
+        return JSONResponse({"detail":"База данных временно недоступна"},status_code=503,
+                            headers={"Cache-Control":"no-store"})
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response=await call_next(request)
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["X-Frame-Options"]="DENY"
+        response.headers["Referrer-Policy"]="no-referrer"
+        if request.url.path.startswith(("/admin","/api/displays","/display/")):
+            response.headers["Cache-Control"]="no-store"
+        return response
+
     app.include_router(admin_router)
     app.include_router(directory_router)
     app.include_router(display_admin_router)

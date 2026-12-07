@@ -51,14 +51,16 @@ def snapshot(db,display,today=None):
                 "building":bs.public_name if bs else building.name,
                 "specialty":(local.description if local and local.description is not None else ds.description if ds and ds.description is not None else spec.name if spec else ""),
                 "degree":(local.degree if local and local.degree is not None else ds.degree if ds and ds.degree is not None else ""),
-                "cells":[[] for _ in days],"doctor_id":doctor.source_id}
+                "cells":[[] for _ in days],"doctor_id":doctor.source_id,"room_id":room.source_id}
         grouped[key]["cells"][days.index(shift.shift_date)].append(hm(shift.start_minute)+"–"+hm(shift.end_minute))
     order={v:i for i,v in enumerate(f.order)}
     def sort_key(r):
-        common=(natural(r["building"]),natural(r["room"]),r["doctor"].casefold(),r["doctor_id"])
+        common=(natural(r["building"]),natural(r["room"]),r["doctor"].casefold(),r["doctor_id"],r["room_id"])
         return (r["doctor"].casefold(),common) if f.sort=="name" else (r["specialty"].casefold(),common) if f.sort=="specialty" else (order.get(r["doctor_id"],len(order)),common) if f.sort=="manual" else common
     result["rows"]=sorted(grouped.values(),key=sort_key)
-    for row in result["rows"]: row.pop("doctor_id")
+    for row in result["rows"]:
+        row.pop("doctor_id")
+        row.pop("room_id")
     result["status"]="ready" if result["rows"] else "empty"
     if not all(d["covered"] for d in result["days"]): result["status"]="partial"
     return result

@@ -1,0 +1,57 @@
+"""Acceptance checks on disposable PostgreSQL only."""
+import os
+from datetime import date
+import pytest
+from sqlalchemy.orm import Session
+from app.models import Display,OrganizationBuilding,DisplayHeartbeat
+from app.display_snapshot import snapshot
+from integration.archimed.source import DemoSource
+from integration.archimed.directories import DemoDirectories,sync_directories
+from integration.archimed.sync import run_once
+from test_auth_db import state,login
+
+pytestmark=pytest.mark.skipif(os.getenv("RUN_AUTH_DB_TESTS")!="1",reason="Disposable PostgreSQL only")
+
+def test_periods_and_projection(state):
+    c,(a,b)=state
+    engine=c.app.state.engine
+    today=date(2026,12,7)
+    assert sync_directories(engine,DemoDirectories())=="success"
+    assert run_once(engine,DemoSource(),today)== "success"
+    with Session(engine) as db:
+        db.add_all([OrganizationBuilding(building_id=1,organization_id=a),OrganizationBuilding(building_id=2,organization_id=a)])
+        db.commit()
+        d=Display(organization_id=a,name="DEMO",slug="demo-projection",enabled=True,style={},filters={"buildings":[1,2]})
+        data=snapshot(db,d,today)
+        assert len(data["days"])==7 and len(data["rows"])==2
+        assert data["rows"][0]["cells"][0]==["08:00–12:00","13:00–16:00"]
+        assert data["rows"][0]["cells"][5]==[]
+        for row in data["rows"]:
+            assert set(row)=={"doctor","room","building","specialty","degree","cells"}
+        d.filters={"buildings":[1,2],"mode":"today","online":True}
+        assert len(snapshot(db,d,today)["rows"])==3
+        assert len(snapshot(db,d,today)["days"])==1
+        d.filters={"buildings":[1,2],"mode":"next7","days":[0,2,4],"selection":"manual","doctors":[2]}
+        data=snapshot(db,d,today)
+        assert len(data["days"])==3 and len(data["rows"])==1
+        d.filters={"buildings":[1,2],"selection":"auto","doctors":[1]}
+        assert len(snapshot(db,d,today)["rows"])==1
+        d.filters={"buildings":[1,2],"sort":"manual","order":[2,1]}
+        assert snapshot(db,d,today)["rows"][0]["room"]=="202"
+
+def test_security_response_and_session(state):
+    c,(a,b)=state
+    assert c.get("/admin").status_code==401
+    token=login(c,"demo-admin")
+    secret="SYNTHETIC-NOT-FOR-RESPONSE"
+    r=c.post("/admin/users",data={"password":secret,"csrf":token})
+    assert r.status_code==422 and secret not in r.text
+    assert r.headers["cache-control"]=="no-store"
+    assert r.headers["x-content-type-options"]=="nosniff"
+    assert r.headers["x-frame-options"]=="DENY"
+    assert c.post("/admin/organizations",data={"name":"DEMO","csrf":"кириллица"}).status_code==403
+    r=c.get("/admin")
+    assert "password_hash" not in r.text
+    assert c.get("http://testserver/admin").status_code==403
+    assert c.post("/admin/logout",data={"csrf":token},follow_redirects=False).status_code==303
+    assert c.get("/admin").status_code==401
