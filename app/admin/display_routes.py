@@ -148,12 +148,22 @@ def edit(request:Request,display_id:int):
         order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
         from app.models import MisSpecialty
         specialties=dict(db.execute(select(MisSpecialty.source_id,MisSpecialty.name)).all())
-        response=page(request,"display_edit.html",specialties=specialties,user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        from app.models import MisSchedule
+        doctor_rooms={}
+        for doctor_id,room_id in db.execute(select(MisSchedule.doctor_id,MisSchedule.room_id).where(
+            MisSchedule.room_id.in_([r.source_id for r in rooms]),
+            MisSchedule.doctor_id.in_([d.source_id for d in doctors])).distinct()):
+            doctor_rooms.setdefault(doctor_id,[]).append(str(room_id))
+        template_styles={"":Style().model_dump(),**{str(t.id):Style.model_validate(t.style).model_dump() for t in templates}}
+        response=page(request,"display_edit.html",doctor_rooms=doctor_rooms,template_styles=template_styles,specialties=specialties,user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 
 @router.post("/displays/{display_id}")
 def save(request:Request,display_id:int,csrf:str=Form(),name:str=Form(),slug:str=Form(),style_json:str=Form("{}"),filters_json:str=Form(),template_id:str=Form("")):
+    return save_configuration(request,display_id,csrf,name,slug,style_json,filters_json,template_id)
+
+def save_configuration(request,display_id,csrf,name,slug,style_json,filters_json,template_id,*,logo_change=False,logo=None):
     with Session(request.app.state.engine) as db:
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
@@ -167,6 +177,8 @@ def save(request:Request,display_id:int,csrf:str=Form(),name:str=Form(),slug:str
         validate_filters(db,d.organization_id,filters,Filters.model_validate(d.filters))
         d.name,d.slug,d.template_id=name.strip(),slug,tid
         d.style,d.filters=style,filters.model_dump()
+        if logo_change:
+            d.logo=logo
         effective_style(d,t)
         audit(db,user,"display.update",d.id,d.organization_id)
         commit(db)
@@ -253,6 +265,15 @@ def preview(request:Request,display_id:int,embedded:bool=False):
         return response
 
 
+async def draft_logo(form):
+    file=form.get("draft_logo")
+    if getattr(file,"filename",""):
+        try:
+            return True,sanitize_logo(await file.read(MAX_BYTES+1))
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from None
+    return form.get("remove_logo")=="on",None
+
 @router.post("/displays/{display_id}/preview-draft")
 async def preview_draft(request:Request,display_id:int):
     from types import SimpleNamespace
@@ -273,9 +294,12 @@ async def preview_draft(request:Request,display_id:int):
             validate_filters(db,d.organization_id,filters,Filters.model_validate(d.filters))
             draft=SimpleNamespace(organization_id=d.organization_id,style=style,filters=filters.model_dump())
             today=clinic_today()
+            import base64
+            changed,logo=await draft_logo(form)
+            logo_url=("data:image/png;base64,"+base64.b64encode(logo).decode("ascii") if logo else None) if changed else (f"/admin/displays/{d.id}/logo" if d.logo else None)
             result={"enabled":True,"version":"draft","date":today.isoformat(),
                     "style":effective_style(draft,template),"data":snapshot(db,draft,today),
-                    "logo_url":f"/admin/displays/{d.id}/logo" if d.logo else None}
+                    "logo_url":logo_url}
             db.commit()
             return JSONResponse(result,headers={"Cache-Control":"no-store"})
 
@@ -291,7 +315,8 @@ async def save_form(request:Request,display_id:int):
             filters=form_filters(form)
         except (ValueError,TypeError):
             raise HTTPException(422,"Некорректные настройки") from None
-        return save(request,display_id,str(form.get("csrf","")),str(form.get("name","")),str(form.get("slug","")),json.dumps(style),filters.model_dump_json(),str(form.get("template_id","")))
+        changed,logo=await draft_logo(form)
+        return save_configuration(request,display_id,str(form.get("csrf","")),str(form.get("name","")),str(form.get("slug","")),json.dumps(style),filters.model_dump_json(),str(form.get("template_id","")),logo_change=changed,logo=logo)
 
 @router.post("/organizations/{org_id}/templates/form")
 async def create_template_form(request:Request,org_id:int):
