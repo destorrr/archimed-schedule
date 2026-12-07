@@ -21,7 +21,7 @@ var create=document.querySelector("[data-create-screen]");
 if(create)create.addEventListener("submit",function(event){
     var value=create.elements.target_org.value;
     if(!/^\d+$/.test(value)){event.preventDefault();return;}
-    create.action="/admin/organizations/"+value+"/displays";
+    event.preventDefault();window.location.assign("/admin/organizations/"+value+"/displays/new");
 });
 refresh();
 }());

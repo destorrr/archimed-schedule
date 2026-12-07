@@ -118,3 +118,27 @@ def test_draft_logo_saved_only_with_form(state):
     assert c.get(path+"/logo").status_code==200
     assert c.post(path+"/form",data={**data,"remove_logo":"on"},follow_redirects=False).status_code==303
     assert c.get(path+"/logo").status_code==404
+
+
+def test_create_wizard_atomic_and_scoped(state):
+    c,(a,b)=state
+    token=login(c,"demo-resp")
+    path=f"/admin/organizations/{a}/displays/new"
+    foreign=f"/admin/organizations/{b}/displays/new"
+    data={"csrf":token,"name":"DEMO wizard","slug":"wizard-board","days":[str(i) for i in range(7)],"override_heading":"on","style_heading":"DEMO draft"}
+    assert c.get(path).status_code==200
+    assert c.get(path+"/preview").status_code==200
+    assert c.get(foreign).status_code==403
+    assert c.post(foreign+"/preview-draft",data=data).status_code==403
+    assert c.post(foreign+"/form",data=data).status_code==403
+    assert c.post(path+"/preview-draft",data=data).json()["style"]["heading"]=="DEMO draft"
+    from sqlalchemy import select
+    with Session(c.app.state.engine) as db:
+        assert db.scalar(select(Display).where(Display.slug=="wizard-board")) is None
+    assert c.post(path+"/form",data={**data,"csrf":"bad"}).status_code==403
+    response=c.post(path+"/form",data=data,follow_redirects=False)
+    assert response.status_code==303
+    with Session(c.app.state.engine) as db:
+        d=db.scalar(select(Display).where(Display.slug=="wizard-board"))
+        assert d and not d.enabled and d.style["heading"]=="DEMO draft"
+    assert c.post(path+"/form",data=data).status_code==409
