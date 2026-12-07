@@ -44,3 +44,5 @@ th:nth-child(n+3),.time-cell{text-align:center}
 #offline,.notice{font-size:.7em;margin:.2em 0;flex:none}
 #offline{color:#a16207}
 @media (prefers-reduced-motion:reduce){.page-progress div,.page-enter{animation:none}}
+
+.weekly th .weekday{font-size:.85em;font-weight:600;line-height:1.15;margin-top:.12em;text-align:center}

@@ -192,7 +192,7 @@ def test_weekly_variable_height_pages(browser_page):
     page,errors=browser_page
     data=payload()
     data["style"].update(rows=9,seconds=3,font_size=28)
-    data["data"]["days"]=[{"label":f"{7+i:02d}.12","today":i==0,"covered":True} for i in range(7)]
+    data["data"]["days"]=[{"label":f"{7+i:02d}.12","weekday":["Пн","Вт","Ср","Чт","Пт","Сб","Вс"][i],"today":i==0,"covered":True} for i in range(7)]
     for i,row in enumerate(data["data"]["rows"]):
         row["doctor"]=f"DEMO Врач {i+1:02d} Длинное Имя Отчество"
         row["cells"]=[["08:00–09:00","12:00–13:00","16:00–17:00"] if i%2==0 else ["09:00–14:00"] for _ in range(7)]
@@ -206,6 +206,7 @@ def test_weekly_variable_height_pages(browser_page):
     for width,height in [(1920,1080),(3840,2160)]:
         page.set_viewport_size({"width":width,"height":height})
         page.clock.run_for(50)
+        assert page.locator("thead .weekday").all_text_contents()==["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]
         seen=[]
         pages=int(page.locator(".page-number").inner_text().split("/")[-1])
         for _ in range(pages):
@@ -228,7 +229,7 @@ def test_theme_alignment(browser_page):
     page,errors=browser_page
     data=payload()
     data["style"].update(header_color="#1e3c50",background="#142330",foreground="#ffffff",stripe_color="#203442",accent="#28495b",accent_heading="#91d1eb")
-    data["data"]["days"]=[{"label":"07.12","today":True,"covered":True},{"label":"08.12","today":False,"covered":True}]
+    data["data"]["days"]=[{"label":"07.12","weekday":"Пн","today":True,"covered":True},{"label":"08.12","weekday":"Вт","today":False,"covered":True}]
     for row in data["data"]["rows"]:
         row["cells"].append(["09:00–14:00"])
     html='<meta charset="utf-8"><div id="board" data-preview="true" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(data,ensure_ascii=False)+'</script>'
