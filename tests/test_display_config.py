@@ -12,3 +12,9 @@ def test_invalid():
     for kwargs in ({"buildings":[1,1]},{"days":[7]},{"sort":"unknown"}):
         with pytest.raises(ValidationError): Filters(**kwargs)
     assert slug_valid("demo-board-1") and not slug_valid("../admin")
+
+
+def test_row_order_pairs():
+    assert Filters(row_order=[[1,2],[1,3]]).row_order==[(1,2),(1,3)]
+    for value in ([[1,2],[1,2]], [[0,2]], [[1]], [[1,2,3]]):
+        with pytest.raises(ValidationError): Filters(row_order=value)

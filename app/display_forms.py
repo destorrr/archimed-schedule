@@ -29,5 +29,6 @@ def form_filters(form):
         "selection":form.get("selection","auto"),
         **{key:form.getlist(key) for key in ("buildings","rooms","doctors","days")},
         "order": [part.strip() for part in form.get("order","").split(",") if part.strip()],
+        "row_order": [part.split(":") for part in form.get("row_order","").split(",") if part.strip()],
         "resources":form.get("resources")=="on","online":form.get("online")=="on",
     })

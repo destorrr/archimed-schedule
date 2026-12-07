@@ -47,6 +47,15 @@ def validate_filters(db,org_id,filters):
     ids={d.source_id for d in doctors}
     if not set(filters.doctors+filters.order)<=ids:
         raise HTTPException(403,"Недоступный врач")
+    if filters.row_order:
+        room_ids={r.source_id for r in rooms if r.building_id in filters.buildings and (not filters.rooms or r.source_id in filters.rooms)}
+        if any(doc not in ids or room not in room_ids for doc,room in filters.row_order):
+            raise HTTPException(403,"Недоступная строка расписания")
+        from app.models import MisSchedule
+        pairs=set(db.execute(select(MisSchedule.doctor_id,MisSchedule.room_id).where(
+            MisSchedule.room_id.in_(room_ids),MisSchedule.doctor_id.in_(ids)).distinct()).tuples())
+        if not set(filters.row_order)<=pairs:
+            raise HTTPException(403,"Недоступная строка расписания")
 
 def parse_config(style_json,filters_json):
     try:
@@ -95,7 +104,8 @@ def edit(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         buildings,rooms,doctors,templates=choices(db,d.organization_id)
-        response=page(request,"display_edit.html",d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        order_rows=snapshot(db,d,include_row_ids=True)["rows"]
+        response=page(request,"display_edit.html",order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 
