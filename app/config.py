@@ -1,5 +1,6 @@
 """Configuration for the local application database (never the MIS)."""
 import os
+from ipaddress import ip_address
 from dataclasses import dataclass, field
 
 from sqlalchemy.engine import URL
@@ -13,6 +14,8 @@ class Settings:
     db_name: str = "schedule"
     db_user: str = "schedule"
     demo_http: bool = False
+    demo_http_allowed_ips: tuple[str, ...] = ("127.0.0.1", "::1")
+    app_bind: str = "127.0.0.1"
     production_approved: bool = False
     db_password: str = field(default="", repr=False)
 
@@ -23,6 +26,12 @@ class Settings:
             raise ValueError("PRODUCTION требует явного допуска, отдельной БД schedule_production и HTTPS") 
         if self.mode=="DEMO" and self.db_name=="schedule_production":
             raise ValueError("DEMO не может использовать production БД")
+        if self.demo_http:
+            if not ip_address(self.app_bind).is_loopback:
+                raise ValueError("DEMO_HTTP требует APP_BIND на loopback")
+            for address in self.demo_http_allowed_ips:
+                if ip_address(address).is_unspecified or ip_address(address).is_multicast:
+                    raise ValueError("DEMO_HTTP_ALLOWED_IPS: только конкретные IP")
         if not self.db_password:
             raise ValueError("POSTGRES_PASSWORD обязателен")
         if not 1 <= self.db_port <= 65535:
@@ -41,6 +50,8 @@ class Settings:
         return cls(
             production_approved=os.getenv("MIS_PRODUCTION_APPROVED","false")=="true",
             demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
+            demo_http_allowed_ips=tuple(x.strip() for x in os.getenv("DEMO_HTTP_ALLOWED_IPS", "127.0.0.1,::1").split(",") if x.strip()),
+            app_bind=os.getenv("APP_BIND", "127.0.0.1"),
             mode=os.getenv("APP_MODE", "DEMO").upper(),
             db_host=os.getenv("DB_HOST", "schedule-db"),
             db_port=int(os.getenv("DB_PORT", "5432")),

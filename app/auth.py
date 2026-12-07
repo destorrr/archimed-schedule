@@ -45,11 +45,11 @@ def verify_password(encoded, value):
         return False
 
 def secure_request(request):
-    # Plain HTTP is allowed ONLY for direct loopback DEMO, not arbitrary clients.
+    # Explicit peer addresses, with loopback-only host publishing in DEMO.
     return request.url.scheme == "https" or (
         request.app.state.settings.demo_http
         and request.client is not None
-        and request.client.host in ("127.0.0.1", "::1", "testclient")
+        and request.client.host in request.app.state.settings.demo_http_allowed_ips
     )
 
 def require_transport(request):
