@@ -48,8 +48,9 @@ function poll(){
         if(xhr.status===404){next={enabled:false,version:"missing"};ok=true;}
         if(ok&&next&&typeof next.version==="string"){
             var changed=current.version!==next.version, wasOffline=disconnected;
+            var reset=!current.enabled||!next.enabled||current.date!==next.date||(current.enabled&&next.enabled&&current.style.rows!==next.style.rows);
             disconnected=false;
-            if(changed){current=next;page=0;render();rotate();}
+            if(changed){current=next;if(reset)page=0;render();if(reset)rotate();}
             else if(wasOffline)render();
         }else if(!disconnected){disconnected=true;render();}
         request("POST","/api/displays/"+encodeURIComponent(slug)+"/heartbeat",function(){});
