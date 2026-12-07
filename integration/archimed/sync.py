@@ -6,13 +6,14 @@ import threading
 from dataclasses import asdict
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, insert, text
+from sqlalchemy import delete, insert, text, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import build_engine
-from app.models import MisSchedule, SyncRun, SyncState, SystemSetting
+from app.models import MisSchedule, SyncRun, SyncState, SystemSetting, MisDoctor, MisRoom, MisBuilding
+from integration.archimed.directories import DemoDirectories, sync_directories, due
 from integration.archimed.source import DemoSource, clinic_today, validate, window
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,11 @@ def run_once(engine, source, today=None, trigger="scheduled"):
                 return "busy"
             rows = list(source.fetch(start, end))
             validate(rows, start, end)
+            # Do not publish unresolved or inactive directory references.
+            doctors = set(db.scalars(select(MisDoctor.source_id).where(MisDoctor.active.is_(True))))
+            rooms = set(db.scalars(select(MisRoom.source_id).join(MisBuilding, MisRoom.building_id == MisBuilding.source_id).where(MisRoom.active.is_(True), MisBuilding.active.is_(True))))
+            if any(row.doctor_id not in doctors or row.room_id not in rooms for row in rows):
+                raise ValueError("Unresolved directory reference")
             db.execute(delete(MisSchedule))
             if rows:
                 db.execute(insert(MisSchedule), [asdict(row) for row in rows])
@@ -79,6 +85,11 @@ def main():
     failures = 0
     try:
         while not stop.is_set():
+            try:
+                if due(engine):
+                    sync_directories(engine, DemoDirectories(), trigger="scheduled")
+            except Exception:
+                log.warning("Справочники недоступны")
             result = run_once(engine, DemoSource(args.simulate_failure),
                               trigger="manual" if args.once else "scheduled")
             if args.once:

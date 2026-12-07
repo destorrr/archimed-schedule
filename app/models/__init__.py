@@ -57,3 +57,5 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 from app.models.schedule import MisSchedule, SyncState, SyncRun
+
+from app.models.directories import (MisBuilding, MisRoom, MisSpecialty, MisDoctor, MisDoctorSpecialty, OrganizationBuilding, BuildingSetting, RoomSetting, DoctorSetting, OrganizationDoctorSetting)
