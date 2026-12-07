@@ -71,16 +71,49 @@ def parse_config(style_json,filters_json):
     except (ValueError,TypeError):
         raise HTTPException(422,"Некорректные настройки") from None
 
+def screen_list(request,db,user,s,orgs,org=None):
+    from datetime import datetime,timezone,timedelta
+    org_ids=[o.id for o in orgs]
+    displays=db.scalars(select(Display).where(Display.organization_id.in_(org_ids)).order_by(Display.name)).all()
+    templates={t.id:t for t in db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id.in_(org_ids)))}
+    active_orgs={o.id for o in orgs if o.active}
+    active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(
+        DisplayHeartbeat.display_id.in_([d.id for d in displays if d.enabled and d.organization_id in active_orgs]),
+        DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
+    styles={d.id:effective_style(d,templates.get(d.template_id) if d.template_id in templates and templates[d.template_id].organization_id==d.organization_id else None) for d in displays}
+    return page(request,"displays.html",user=user,org=org,orgs=orgs,org_names={o.id:o.name for o in orgs},
+                displays=displays,active_ids=active_ids,styles=styles,csrf=s.csrf)
+
+@router.get("/screens")
+def all_screens(request:Request):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        if user.role!="admin":
+            dest=user.organization_id
+            db.commit()
+            return redirect(f"/admin/organizations/{dest}/displays")
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        response=screen_list(request,db,user,s,orgs)
+        db.commit()
+        return response
+
 @router.get("/organizations/{org_id}/displays")
 def listing(request:Request,org_id:int):
     with Session(request.app.state.engine) as db:
         user,s=current_user(db,request)
         org=scoped_organization(db,user,org_id)
-        displays=db.scalars(select(Display).where(Display.organization_id==org_id).order_by(Display.name)).all()
-        templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id)).all()
-        from datetime import datetime,timezone,timedelta
-        active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(DisplayHeartbeat.display_id.in_([d.id for d in displays if d.enabled and org.active]),DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
-        response=page(request,"displays.html",user=user,org=org,displays=displays,templates=templates,active_ids=active_ids,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS)
+        response=screen_list(request,db,user,s,[org],org)
+        db.commit()
+        return response
+
+@router.get("/organizations/{org_id}/templates")
+def template_listing(request:Request,org_id:int):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        org=scoped_organization(db,user,org_id)
+        templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id).order_by(DisplayTemplate.name)).all()
+        response=page(request,"templates.html",user=user,org=org,templates=templates,csrf=s.csrf,
+            style_defaults=Style().model_dump(),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS)
         db.commit()
         return response
 
@@ -183,7 +216,7 @@ def create_template(request:Request,org_id:int,csrf:str=Form(),name:str=Form(),s
         db.flush()
         audit(db,user,"template.create",t.id,org_id)
         commit(db)
-    return redirect(f"/admin/organizations/{org_id}/displays")
+    return redirect(f"/admin/organizations/{org_id}/templates")
 
 @router.post("/templates/{template_id}")
 def update_template(request:Request,template_id:int,csrf:str=Form(),name:str=Form(),style_json:str=Form()):
@@ -200,7 +233,7 @@ def update_template(request:Request,template_id:int,csrf:str=Form(),name:str=For
         org_id=t.organization_id
         audit(db,user,"template.update",t.id,org_id)
         commit(db)
-    return redirect(f"/admin/organizations/{org_id}/displays")
+    return redirect(f"/admin/organizations/{org_id}/templates")
 
 @router.get("/displays/{display_id}/preview")
 def preview(request:Request,display_id:int):
