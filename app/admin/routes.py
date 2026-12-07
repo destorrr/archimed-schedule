@@ -103,8 +103,6 @@ def dashboard(request: Request):
         users = db.scalars(select(User).order_by(User.login)).all() if user.role == "admin" else []
         response = page(request, "admin.html", user=user, csrf=s.csrf, orgs=orgs, users=users)
         db.commit()
-        response.set_cookie(COOKIE, request.cookies[COOKIE], httponly=True,
-                            secure=request.url.scheme == "https", samesite="strict", path="/", max_age=1800)
         return response
 
 @router.post("/logout")
@@ -263,7 +261,10 @@ def reset_password(request: Request, user_id: int, password: str = Form(), csrf:
         db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
         audit(db, actor, "user.password_reset", user.id, user.organization_id)
         commit(db)
-    return redirect("/admin")
+    response = redirect("/admin")
+    if actor.id == user_id:
+        response.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https", httponly=True, samesite="strict")
+    return response
 
 
 @router.get("/sync")

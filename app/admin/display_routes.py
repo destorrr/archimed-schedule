@@ -252,4 +252,6 @@ def admin_logo(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         if not d.logo: raise HTTPException(404,"Логотип не найден")
-        return Response(d.logo,media_type="image/png",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+        response = Response(d.logo,media_type="image/png",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+        db.commit()
+        return response
