@@ -22,6 +22,7 @@ def snapshot(db,display,today=None):
     state=db.get(SyncState,"schedule")
     result={"days":[{"label":d.strftime("%d.%m"),"today":d==today,"covered":bool(state and state.start_date<=d<=state.end_date)} for d in days],
         "rows":[],"status":"pending" if not state else "empty","updated":state.last_success.isoformat() if state else None}
+    if state and not all(d["covered"] for d in result["days"]): result["status"]="partial"
     if not state or not days or not f.buildings: return result
     query=(select(MisSchedule,MisDoctor,MisRoom,MisBuilding,MisSpecialty,RoomSetting,BuildingSetting,DoctorSetting,OrganizationDoctorSetting)
         .join(MisDoctor,MisDoctor.source_id==MisSchedule.doctor_id)

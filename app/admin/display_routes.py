@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from app.admin.routes import page, redirect, audit, commit
 from app.auth import current_user, csrf_check, scoped_organization
 from app.admin.directory_routes import doctors_in_org
-from app.models import Display, DisplayTemplate, MisBuilding, MisRoom, MisDoctor, OrganizationBuilding, Organization
+from app.models import Display, DisplayTemplate, DisplayHeartbeat, MisBuilding, MisRoom, MisDoctor, OrganizationBuilding, Organization
 from app.display_config import Style, Filters, slug_valid, effective_style
 
 router=APIRouter(prefix="/admin")
@@ -65,7 +65,9 @@ def listing(request:Request,org_id:int):
         org=scoped_organization(db,user,org_id)
         displays=db.scalars(select(Display).where(Display.organization_id==org_id).order_by(Display.name)).all()
         templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id)).all()
-        response=page(request,"displays.html",org=org,displays=displays,templates=templates,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS)
+        from datetime import datetime,timezone,timedelta
+        active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(DisplayHeartbeat.display_id.in_([d.id for d in displays]),DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
+        response=page(request,"displays.html",org=org,displays=displays,templates=templates,active_ids=active_ids,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS)
         db.commit()
         return response
 
