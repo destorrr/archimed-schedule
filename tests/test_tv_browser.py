@@ -97,6 +97,9 @@ def test_fullhd_4k(browser_page):
         expect(page.locator("tbody tr")).to_have_count(9)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+        assert page.locator("table").bounding_box()["y"]+page.locator("table").bounding_box()["height"] <= page.locator("footer").bounding_box()["y"]
+        assert page.locator("footer").bounding_box()["y"]+page.locator("footer").bounding_box()["height"] <= height
+        assert page.locator("tbody tr").first.locator(".interval").all_text_contents()==["08:00–12:00","13:00–16:00"]
     assert not errors
 
 
@@ -108,10 +111,10 @@ def test_cached_start_and_disable(browser_page):
     def route(r):
         path=r.request.url.split("http://demo.test",1)[1]
         if path=="/display/demo":
-            html='<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(state["initial"],ensure_ascii=False)+'</script><script src="/static/tv.js"></script>'
+            html='<meta charset="utf-8"><link rel="stylesheet" href="/static/tv.css"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(state["initial"],ensure_ascii=False)+'</script><script src="/static/tv.js"></script>'
             r.fulfill(body=html,content_type="text/html; charset=utf-8")
-        elif path=="/static/tv.js":
-            r.fulfill(body=(ROOT/"app/static/tv.js").read_text(),content_type="application/javascript")
+        elif path in ("/static/tv.js","/static/tv.css"):
+            r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_text(),content_type="application/javascript" if path.endswith(".js") else "text/css")
         elif path.endswith("/snapshot"):
             if state["down"]: r.fulfill(status=503,json={"detail":"unavailable"})
             else: r.fulfill(json=state["api"])
@@ -143,7 +146,7 @@ def test_invalid_cache(browser_page):
     page.add_init_script("localStorage.setItem('archimed-schedule:v1:demo','broken-json')")
     def route(r):
         if r.request.url.endswith("/display/demo"):
-            r.fulfill(body='<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">{"enabled":false,"unavailable":true,"version":"unavailable"}</script><script src="/static/tv.js"></script>',content_type="text/html; charset=utf-8")
+            r.fulfill(body='<meta charset="utf-8"><link rel="stylesheet" href="/static/tv.css"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">{"enabled":false,"unavailable":true,"version":"unavailable"}</script><script src="/static/tv.js"></script>',content_type="text/html; charset=utf-8")
         elif r.request.url.endswith("/static/tv.js"):
             r.fulfill(body=(ROOT/"app/static/tv.js").read_text(),content_type="application/javascript")
         else: r.fulfill(status=503)
@@ -180,4 +183,32 @@ def test_preview_rotates_without_network_or_cache(browser_page):
     page.clock.run_for(16000)
     assert not [path for path in calls if path.startswith("/api/")]
     assert page.evaluate("localStorage.getItem('archimed-schedule:v1:demo')")=="existing"
+    assert not errors
+
+def test_weekly_variable_height_pages(browser_page):
+    page,errors=browser_page
+    data=payload()
+    data["style"].update(rows=9,seconds=3,font_size=28)
+    data["data"]["days"]=[{"label":f"{7+i:02d}.12","today":i==0,"covered":True} for i in range(7)]
+    for i,row in enumerate(data["data"]["rows"]):
+        row["doctor"]=f"DEMO Врач {i+1:02d} Длинное Имя Отчество"
+        row["cells"]=[["08:00–09:00","12:00–13:00","16:00–17:00"] if i%2==0 else ["09:00–14:00"] for _ in range(7)]
+    html='<meta charset="utf-8"><div id="board" data-preview="true" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(data,ensure_ascii=False)+'</script>'
+    page.set_content(html)
+    page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
+    page.clock.install()
+    page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
+    for width,height in [(1920,1080),(3840,2160)]:
+        page.set_viewport_size({"width":width,"height":height})
+        seen=[]
+        pages=int(page.locator(".page-number").inner_text().split("/")[-1])
+        for _ in range(pages):
+            seen.extend(page.locator("tbody tr td:nth-child(2) strong").all_text_contents())
+            table=page.locator("table").bounding_box()
+            footer=page.locator("footer").bounding_box()
+            assert table["y"]+table["height"]<=footer["y"]
+            assert footer["y"]+footer["height"]<=height
+            assert page.locator("tbody tr").count()<=9
+            page.clock.run_for(3100)
+        assert sorted(seen)==sorted(row["doctor"] for row in data["data"]["rows"])
     assert not errors
