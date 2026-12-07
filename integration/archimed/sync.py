@@ -27,10 +27,12 @@ def utcnow():
 def run_once(engine, source, today=None, trigger="scheduled"):
     started = utcnow()
     start, end = window(today or clinic_today())
+    log.info("Начало синхронизации расписания: trigger=%s", trigger)
     with Session(engine) as db:
         try:
             # One writer across the worker and manual requests; lock held through fetch.
             if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": LOCK_ID}):
+                log.info("Синхронизация завершена: status=busy")
                 return "busy"
             rows = list(source.fetch(start, end))
             validate(rows, start, end)
@@ -51,12 +53,13 @@ def run_once(engine, source, today=None, trigger="scheduled"):
             db.add(SyncRun(started_at=started, finished_at=finished, status="success",
                            trigger=trigger, row_count=len(rows)))
             db.commit()
+            log.info("Синхронизация завершена: status=success rows=%d duration_ms=%d", len(rows), int((utcnow()-started).total_seconds()*1000))
             return "success"
         except Exception as exc:
             db.rollback()
             # No exception text or source data in logs/journal.
             code = "invalid_snapshot" if isinstance(exc, ValueError) else "sync_failed"
-            log.warning("Синхронизация не выполнена: %s", code)
+            log.warning("Синхронизация завершена: status=error code=%s duration_ms=%d", code, int((utcnow()-started).total_seconds()*1000))
             try:
                 db.add(SyncRun(started_at=started, finished_at=utcnow(), status="error",
                                trigger=trigger, error_code=code))
@@ -87,12 +90,15 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     failures = 0
+    log.info("Воркер синхронизации запущен: mode=%s", settings.mode)
     try:
         enforce_mode(engine,settings)
         while not stop.is_set():
             try:
                 if due(engine):
-                    sync_directories(engine, directory_source, trigger="scheduled")
+                    log.info("Начало синхронизации справочников")
+                    directory_result = sync_directories(engine, directory_source, trigger="scheduled")
+                    log.info("Синхронизация справочников завершена: status=%s", directory_result)
             except Exception:
                 log.warning("Справочники недоступны")
             result = run_once(engine, schedule_source,
@@ -108,9 +114,13 @@ def main():
                 delay = interval(engine)
             except Exception:
                 delay = 60
-            stop.wait(min(3600, delay * 2**failures))
+                log.warning("Интервал недоступен: используется 60 секунд")
+            wait_seconds = min(3600, delay * 2**failures)
+            log.info("Интервал синхронизации: seconds=%d next_delay=%d", delay, wait_seconds)
+            stop.wait(wait_seconds)
     finally:
         engine.dispose()
+        log.info("Воркер синхронизации остановлен")
 
 if __name__ == "__main__":
     raise SystemExit(main())
