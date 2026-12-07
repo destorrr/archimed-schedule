@@ -1,11 +1,13 @@
 (function(){
 "use strict";
 var form=document.getElementById("display-editor"),frame=document.getElementById("editor-preview"),status=document.getElementById("preview-status"),timer,seq=0;
+var wizard=form.dataset.wizard==="true",steps=["basic","schedule","appearance"],step=0;
 function tab(key){
+    if(wizard){step=steps.indexOf(key);document.getElementById("wizard-back").hidden=step===0;document.getElementById("wizard-next").hidden=step===2;document.getElementById("wizard-save").hidden=step!==2;}
     form.querySelectorAll("[data-editor-panel]").forEach(function(p){p.hidden=p.dataset.editorPanel!==key;});
     document.querySelectorAll("[data-editor-tab]").forEach(function(b){var on=b.dataset.editorTab===key;b.setAttribute("aria-pressed",String(on));b.classList.toggle("btn-primary",on);b.classList.toggle("btn-outline-secondary",!on);});
 }
-document.querySelectorAll("[data-editor-tab]").forEach(function(b){b.addEventListener("click",function(){tab(b.dataset.editorTab);});});
+document.querySelectorAll("[data-editor-tab]").forEach(function(b){b.addEventListener("click",function(){if(!wizard||steps.indexOf(b.dataset.editorTab)<=step)tab(b.dataset.editorTab);});});
 form.addEventListener("invalid",function(e){var p=e.target.closest("[data-editor-panel]");if(p)tab(p.dataset.editorPanel);},true);
 function refresh(){
     var id=++seq;clearTimeout(timer);
@@ -61,5 +63,16 @@ document.getElementById("derive-palette").addEventListener("click",function(){
 });
 form.elements.draft_logo.addEventListener("change",function(){if(this.files.length)form.elements.remove_logo.checked=false;});
 form.elements.remove_logo.addEventListener("change",function(){if(this.checked)form.elements.draft_logo.value="";});
+if(wizard){
+    function validStep(){
+        var panels=form.querySelectorAll('[data-editor-panel="'+steps[step]+'"]');
+        for(var panel of panels){for(var input of panel.querySelectorAll("input,select")){if(!input.reportValidity())return false;}}
+        if(step===1&&!form.querySelector('[name="days"]:checked')){status.textContent="Выберите хотя бы один день.";return false;}
+        return true;
+    }
+    document.getElementById("wizard-next").addEventListener("click",function(){if(validStep()&&step<2)tab(steps[step+1]);});
+    document.getElementById("wizard-back").addEventListener("click",function(){if(step>0)tab(steps[step-1]);});
+    form.addEventListener("submit",function(event){if(step!==2){event.preventDefault();if(validStep())tab(steps[step+1]);}});
+}
 tab("basic");refresh();
 }());

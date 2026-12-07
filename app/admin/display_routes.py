@@ -140,24 +140,114 @@ def edit(request:Request,display_id:int):
     with Session(request.app.state.engine) as db:
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
-        buildings,rooms,doctors,templates=choices(db,d.organization_id)
-        # The editor always shows the saved manual ordering, even if another
-        # sort mode is currently selected.
-        from types import SimpleNamespace
-        order_display=SimpleNamespace(organization_id=d.organization_id,filters={**d.filters,"sort":"manual"})
-        order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
-        from app.models import MisSpecialty
-        specialties=dict(db.execute(select(MisSpecialty.source_id,MisSpecialty.name)).all())
-        from app.models import MisSchedule
-        doctor_rooms={}
-        for doctor_id,room_id in db.execute(select(MisSchedule.doctor_id,MisSchedule.room_id).where(
-            MisSchedule.room_id.in_([r.source_id for r in rooms]),
-            MisSchedule.doctor_id.in_([d.source_id for d in doctors])).distinct()):
-            doctor_rooms.setdefault(doctor_id,[]).append(str(room_id))
-        template_styles={"":Style().model_dump(),**{str(t.id):Style.model_validate(t.style).model_dump() for t in templates}}
-        response=page(request,"display_edit.html",doctor_rooms=doctor_rooms,template_styles=template_styles,specialties=specialties,user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        response=editor_page(request,db,user,s,d)
         db.commit()
         return response
+
+def editor_page(request,db,user,s,d,wizard=False):
+    buildings,rooms,doctors,templates=choices(db,d.organization_id)
+    # The editor always shows the saved manual ordering, even if another
+    # sort mode is currently selected.
+    from types import SimpleNamespace
+    order_display=SimpleNamespace(organization_id=d.organization_id,filters={**d.filters,"sort":"manual"})
+    order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
+    from app.models import MisSpecialty
+    specialties=dict(db.execute(select(MisSpecialty.source_id,MisSpecialty.name)).all())
+    from app.models import MisSchedule
+    doctor_rooms={}
+    for doctor_id,room_id in db.execute(select(MisSchedule.doctor_id,MisSchedule.room_id).where(
+        MisSchedule.room_id.in_([r.source_id for r in rooms]),
+        MisSchedule.doctor_id.in_([d.source_id for d in doctors])).distinct()):
+        doctor_rooms.setdefault(doctor_id,[]).append(str(room_id))
+    template_styles={"":Style().model_dump(),**{str(t.id):Style.model_validate(t.style).model_dump() for t in templates}}
+    response=page(request,"display_edit.html",wizard=wizard,doctor_rooms=doctor_rooms,template_styles=template_styles,specialties=specialties,user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+    return response
+
+@router.get("/organizations/{org_id}/displays/new")
+def new_display(request:Request,org_id:int):
+    from types import SimpleNamespace
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        org=scoped_organization(db,user,org_id)
+        if not org.active:
+            raise HTTPException(422,"Организация отключена")
+        d=SimpleNamespace(organization_id=org_id,id=None,name="",slug="",enabled=False,style={},filters=Filters().model_dump(),template_id=None,logo=None)
+        response=editor_page(request,db,user,s,d,wizard=True)
+        db.commit()
+        return response
+
+@router.get("/organizations/{org_id}/displays/new/preview")
+def new_preview(request:Request,org_id:int):
+    from types import SimpleNamespace
+    from integration.archimed.source import clinic_today
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        scoped_organization(db,user,org_id)
+        draft=SimpleNamespace(organization_id=org_id,filters=Filters().model_dump())
+        today=clinic_today()
+        initial={"enabled":True,"version":"draft","date":today.isoformat(),"style":Style().model_dump(),
+                 "data":snapshot(db,draft,today),"logo_url":None}
+        response=page(request,"tv.html",initial=initial,slug="draft",preview=True,embedded=True)
+        db.commit()
+        return response
+
+@router.post("/organizations/{org_id}/displays/new/preview-draft")
+async def new_preview_draft(request:Request,org_id:int):
+    from types import SimpleNamespace
+    from integration.archimed.source import clinic_today
+    from fastapi.responses import JSONResponse
+    import base64
+    async with request.form(max_fields=5000) as form:
+        with Session(request.app.state.engine) as db:
+            user,s=current_user(db,request)
+            org=scoped_organization(db,user,org_id)
+            csrf_check(s,str(form.get("csrf","")))
+            if not org.active:
+                raise HTTPException(422,"Организация отключена")
+            style,filters,template=wizard_config(db,org_id,form)
+            changed,logo=await draft_logo(form)
+            today=clinic_today()
+            draft=SimpleNamespace(organization_id=org_id,filters=filters.model_dump(),style=style)
+            result={"enabled":True,"version":"draft","date":today.isoformat(),
+                    "style":effective_style(draft,template),"data":snapshot(db,draft,today),
+                    "logo_url":"data:image/png;base64,"+base64.b64encode(logo).decode("ascii") if logo else None}
+            db.commit()
+            return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+def wizard_config(db,org_id,form):
+    try:
+        style=form_style(form,overrides=True)
+        filters=form_filters(form)
+        tid=int(form["template_id"]) if form.get("template_id") else None
+    except (ValueError,TypeError):
+        raise HTTPException(422,"Некорректные настройки") from None
+    template=get_template(db,org_id,tid)
+    validate_filters(db,org_id,filters)
+    return style,filters,template
+
+@router.post("/organizations/{org_id}/displays/new/form")
+async def create_wizard(request:Request,org_id:int):
+    from sqlalchemy.exc import IntegrityError
+    async with request.form(max_fields=5000) as form:
+        with Session(request.app.state.engine) as db:
+            user,s=current_user(db,request)
+            org=scoped_organization(db,user,org_id)
+            csrf_check(s,str(form.get("csrf","")))
+            name,slug=str(form.get("name","")).strip(),str(form.get("slug",""))
+            if not org.active or not 1<=len(name)<=200 or not slug_valid(slug):
+                raise HTTPException(422,"Некорректное название или ссылка")
+            style,filters,template=wizard_config(db,org_id,form)
+            changed,logo=await draft_logo(form)
+            d=Display(organization_id=org_id,name=name,slug=slug,enabled=False,style=style,
+                      filters=filters.model_dump(),template_id=template.id if template else None,logo=logo)
+            db.add(d)
+            try: db.flush()
+            except IntegrityError: raise HTTPException(409,"Ссылка уже занята") from None
+            audit(db,user,"display.create",d.id,org_id)
+            dest=d.id
+            commit(db)
+        return redirect(f"/admin/displays/{dest}")
+
 
 @router.post("/displays/{display_id}")
 def save(request:Request,display_id:int,csrf:str=Form(),name:str=Form(),slug:str=Form(),style_json:str=Form("{}"),filters_json:str=Form(),template_id:str=Form("")):
