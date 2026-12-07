@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -46,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse({"detail":"База данных временно недоступна"},status_code=503,
                             headers={"Cache-Control":"no-store"})
 
+    # Resolve forwarded headers once, from configured socket peers only.
+    # Uvicorn's own proxy middleware is disabled in Docker/Compose.
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response=await call_next(request)
@@ -83,6 +86,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return {"status": "ok"}
 
+    class TrustedProxyMiddleware:
+        def __init__(self, app):
+            self.app = app
+
+        async def __call__(self, scope, receive, send):
+            if scope["type"] in ("http", "websocket"):
+                trusted = list(scope["app"].state.settings.trusted_proxy_ips)
+                await ProxyHeadersMiddleware(self.app, trusted_hosts=trusted)(scope, receive, send)
+            else:
+                await self.app(scope, receive, send)
+
+    app.add_middleware(TrustedProxyMiddleware)
     return app
 
 

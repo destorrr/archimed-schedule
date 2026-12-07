@@ -66,3 +66,18 @@ docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(do
 ```
 
 В локальном .env задайте DEMO_HTTP=true и DEMO_HTTP_ALLOWED_IPS=127.0.0.1,::1,<фактический IP gateway> (замените placeholder). Пересоздайте приложение: `docker compose up -d --no-build --wait schedule-app`. Проверьте `curl -f http://127.0.0.1:8000/admin/login`. Доступ с другой машины — только через SSH-туннель или доверенный HTTPS reverse proxy. Не публикуйте порт в LAN при DEMO_HTTP=true; приложение отклоняет не-loopback APP_BIND и адреса вне списка. Не разрешайте прокси/gateway, который пересылает запросы недоверенных клиентов; на иных Docker-сетях проверяйте фактический адрес. Не используйте этот режим в PRODUCTION. После проверки верните DEMO_HTTP=false.
+
+## Доверенный HTTPS reverse proxy (D2)
+
+В .env оставьте DEMO_HTTP=false, укажите TRUSTED_PROXY_IPS — точный IP прокси или выделенную CIDR-сеть только доверенных прокси. По умолчанию доверены только 127.0.0.1 и ::1. Пустое значение отключает доверие. Не используйте * или общую сеть с клиентами; /0 запрещён. Для прокси на Docker-хосте адрес сокетного соединения может быть gateway сети, для соседнего контейнера — его IP. Зафиксируйте адрес прокси в конфигурации сети, ограничьте доступ к backend и не доверяйте gateway, если через него приходят произвольные клиенты. После изменения пересоздайте schedule-app. В Uvicorn встроенная обработка proxy headers отключена; приложение применяет ту же middleware со своим проверенным списком.
+
+Пример директив nginx внутри HTTPS location (upstream замените адресом приложения):
+
+```nginx
+proxy_pass http://schedule-app:8000;
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+Прокси должен перезаписывать, а не принимать эти заголовки от клиента. Проверьте HTTPS /admin/login (200, Secure cookie), прямой HTTP (403) и HTTP с поддельным X-Forwarded-Proto от недоверенного адреса (403). Для запуска вне Compose используйте uvicorn с --no-proxy-headers. CI проверяет middleware и HTTP-запросы с доверенного/недоверенного адреса; настоящий TLS сертификат проверяется на площадке.
