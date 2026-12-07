@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Расписание врачей</title><style>table{width:100%;border-collapse:collapse;font-size:inherit}th,td{border:1px solid currentColor;padding:.35em;text-align:left}header{display:flex;align-items:center;gap:1em}img{max-width:18vw;max-height:12vh}h1{font-size:1.5em;margin:.2em 0}small{font-size:.6em}</style></head>
+<body style="margin:0;padding:2vw;background:{{ style.background }};color:{{ style.foreground }};font:{{ style.font_size }}px Arial,sans-serif">
+{% if not enabled %}<h1>Информационное табло временно недоступно</h1>{% else %}
+{% if preview %}<small>Предпросмотр расписания · DEMO · первая страница</small>{% endif %}
+<header>{% if logo_url %}<img src="{{ logo_url }}" alt="Логотип">{% endif %}<h1>{{ style.heading }}</h1></header>
+{% if style.show_updated and data.updated %}<small>Обновлено: {{ data.updated }}</small>{% endif %}
+{% if data.status=='pending' %}<p>Расписание ещё не загружено</p>{% elif data.status=='partial' %}<p>Часть дат не покрыта последней загрузкой</p>{% endif %}
+{% if data.rows %}<table><thead><tr><th>Кабинет</th><th>Врач</th>{% for day in data.days %}<th {% if style.highlight_today and day.today %}style="background:{{ style.accent }}"{% endif %}>{{ day.label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in data.rows[:style.rows] %}<tr><td>{{ row.building }}<br>{{ row.room }}</td><td>{{ row.doctor }}<br><small>{{ row.specialty }} {{ row.degree }}</small></td>{% for cell in row.cells %}<td {% if style.highlight_today and data.days[loop.index0].today %}style="background:{{ style.accent }}"{% endif %}>{% if not data.days[loop.index0].covered %}Нет данных{% else %}{{ cell|join(', ') if cell else '—' }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table>{% elif data.status=='empty' %}<p>{{ style.empty_message }}</p><p>{{ style.empty_detail }}</p>{% endif %}
+<footer>{{ style.footer }}</footer>{% endif %}</body></html>

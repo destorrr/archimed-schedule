@@ -10,6 +10,8 @@ from app.config import Settings
 from app.admin.routes import router as admin_router
 from app.admin.directory_routes import router as directory_router
 from app.db import build_engine, database_ready
+from app.admin.display_routes import router as display_admin_router
+from app.display_routes import router as display_router
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,6 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(admin_router)
     app.include_router(directory_router)
+    app.include_router(display_admin_router)
+    app.include_router(display_router)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
 

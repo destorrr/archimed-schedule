@@ -19,7 +19,8 @@ def state():
     engine = build_engine(settings)
     with Session(engine) as db:
         from app.models import OrganizationBuilding, OrganizationDoctorSetting
-        for model in (AuditLog, AuthSession, LoginThrottle, OrganizationDoctorSetting, OrganizationBuilding, User, Organization):
+        from app.models import Display, DisplayTemplate
+        for model in (AuditLog, AuthSession, LoginThrottle, Display, DisplayTemplate, OrganizationDoctorSetting, OrganizationBuilding, User, Organization):
             db.execute(delete(model))
         a, b = Organization(name="DEMO A", active=True), Organization(name="DEMO B", active=True)
         db.add_all([a,b])

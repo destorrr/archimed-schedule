@@ -59,3 +59,5 @@ class AuditLog(Base):
 from app.models.schedule import MisSchedule, SyncState, SyncRun
 
 from app.models.directories import (MisBuilding, MisRoom, MisSpecialty, MisDoctor, MisDoctorSpecialty, OrganizationBuilding, BuildingSetting, RoomSetting, DoctorSetting, OrganizationDoctorSetting)
+
+from app.models.displays import Display, DisplayTemplate

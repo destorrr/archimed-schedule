@@ -1,0 +1,79 @@
+import os,json
+import pytest
+from sqlalchemy.orm import Session
+from app.models import Display,OrganizationBuilding,DisplayTemplate
+from integration.archimed.directories import DemoDirectories,sync_directories
+from test_auth_db import state,login
+
+pytestmark=pytest.mark.skipif(os.getenv("RUN_AUTH_DB_TESTS")!="1",reason="Disposable PostgreSQL only")
+
+def test_display_scope_copy_and_public(state):
+    c,(a,b)=state
+    engine=c.app.state.engine
+    assert sync_directories(engine,DemoDirectories())=="success"
+    with Session(engine) as db:
+        db.add_all([OrganizationBuilding(building_id=1,organization_id=a),OrganizationBuilding(building_id=2,organization_id=b)])
+        foreign=Display(organization_id=b,name="DEMO foreign",slug="foreign-board",enabled=False,style={},filters={})
+        t=DisplayTemplate(organization_id=b,name="DEMO foreign template",style={})
+        db.add_all([foreign,t])
+        db.flush()
+        foreign_id,tid=foreign.id,t.id
+        db.commit()
+    token=login(c,"demo-resp")
+    assert c.get(f"/admin/organizations/{b}/displays").status_code==403
+    assert c.get(f"/admin/displays/{foreign_id}/preview").status_code==403
+    assert c.post(f"/admin/displays/{foreign_id}/copy",data={"csrf":token,"slug":"bad-copy"}).status_code==403
+    r=c.post(f"/admin/organizations/{a}/displays",data={"csrf":token,"name":"DEMO board","slug":"demo-board"},follow_redirects=False)
+    assert r.status_code==303
+    path=r.headers["location"]
+    data={"csrf":token,"name":"DEMO board","slug":"demo-board","style_json":"{}","filters_json":json.dumps({"buildings":[1],"rooms":[1]})}
+    assert c.post(path,data={**data,"template_id":str(tid)}).status_code==403
+    assert c.post(path,data={**data,"filters_json":json.dumps({"buildings":[2]})}).status_code==403
+    assert c.post(path,data={**data,"filters_json":json.dumps({"buildings":[1],"rooms":[2]})}).status_code==403
+    assert c.post(path,data=data,follow_redirects=False).status_code==303
+    assert c.get(path+"/preview").status_code==200
+    assert "временно недоступно" in c.get("/display/demo-board").text
+    assert c.post(path+"/toggle",data={"csrf":token},follow_redirects=False).status_code==303
+    assert "Расписание врачей" in c.get("/display/demo-board").text
+    assert c.post(path+"/copy",data={"csrf":token,"slug":"demo-copy"},follow_redirects=False).status_code==303
+    assert "временно недоступно" in c.get("/display/demo-copy").text
+
+
+def test_form_logo_preview(state):
+    from io import BytesIO
+    from PIL import Image
+    from integration.archimed.source import DemoSource
+    from integration.archimed.sync import run_once
+    c,(a,b)=state
+    engine=c.app.state.engine
+    assert sync_directories(engine,DemoDirectories())=="success"
+    assert run_once(engine,DemoSource())=="success"
+    with Session(engine) as db:
+        db.add_all([OrganizationBuilding(building_id=1,organization_id=a),OrganizationBuilding(building_id=2,organization_id=b)])
+        db.commit()
+    token=login(c,"demo-resp")
+    r=c.post(f"/admin/organizations/{a}/displays",data={"csrf":token,"name":"DEMO visual","slug":"demo-visual"},follow_redirects=False)
+    assert r.status_code==303
+    path=r.headers["location"]
+    assert c.get(path).status_code==200
+    data={"csrf":token,"name":"DEMO visual","slug":"demo-visual","buildings":"1","days":[str(i) for i in range(7)],"override_heading":"on","style_heading":"DEMO heading"}
+    assert c.post(path+"/form",data=data,follow_redirects=False).status_code==303
+    assert c.post(path+"/logo",data={"csrf":token},files={"file":("bad.svg",b"<svg/>","image/svg+xml")}).status_code==422
+    out=BytesIO()
+    Image.new("RGB",(20,20)).save(out,format="PNG")
+    assert c.post(path+"/logo",data={"csrf":token},files={"file":("logo.png",out.getvalue(),"image/png")},follow_redirects=False).status_code==303
+    assert c.get(path+"/logo").headers["content-type"]=="image/png"
+    preview=c.get(path+"/preview")
+    assert preview.status_code==200
+    assert "DEMO heading" in preview.text and "DEMO Врач Первый" in preview.text
+    assert "DEMO Врач Второй" not in preview.text
+    assert c.get("/display/demo-visual/logo").status_code==404
+    assert c.post(path+"/toggle",data={"csrf":token},follow_redirects=False).status_code==303
+    assert c.get("/display/demo-visual/logo").status_code==200
+    # Reassignment invalidates saved filters on every public read.
+    with Session(engine) as db:
+        db.get(OrganizationBuilding,1).organization_id=b
+        db.commit()
+    assert "DEMO Врач Первый" not in c.get("/display/demo-visual").text
+    assert c.post(path+"/logo/remove",data={"csrf":token},follow_redirects=False).status_code==303
+    assert c.get("/display/demo-visual/logo").status_code==404
