@@ -23,3 +23,24 @@ def database_ready(engine: Engine) -> bool:
     except SQLAlchemyError:
         # Never return or log driver exceptions containing connection details.
         return False
+
+
+def enforce_mode(engine, settings):
+    """Bind the database to a mode. Existing unmarked databases are DEMO only."""
+    from sqlalchemy.orm import Session
+    from sqlalchemy.dialects.postgresql import insert
+    from app.models import SystemSetting, MisDoctor, MisSchedule, Organization, User, Display, SyncState, MisBuilding, MisRoom, MisSpecialty
+    from sqlalchemy import select
+    with Session(engine) as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(732003)"))
+        row=db.get(SystemSetting,"deployment_mode")
+        if row:
+            if row.value!=settings.mode:
+                raise RuntimeError("Режим базы не совпадает с APP_MODE")
+            return
+        if settings.mode=="PRODUCTION":
+            for model in (MisDoctor,MisSchedule,Organization,User,Display,SyncState,MisBuilding,MisRoom,MisSpecialty):
+                if db.scalar(select(model).limit(1)) is not None:
+                    raise RuntimeError("Для PRODUCTION нужна новая пустая база")
+        db.execute(insert(SystemSetting).values(key="deployment_mode",value=settings.mode))
+        db.commit()

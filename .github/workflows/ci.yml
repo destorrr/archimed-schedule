@@ -42,7 +42,7 @@ jobs:
           docker compose stop schedule-sync
           docker compose exec -T -u root schedule-app pip install pytest httpx
           docker compose cp tests schedule-app:/tmp/tests
-          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py /tmp/tests/test_displays_db.py /tmp/tests/test_tv_db.py /tmp/tests/test_retention_db.py /tmp/tests/test_acceptance_db.py
+          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py /tmp/tests/test_displays_db.py /tmp/tests/test_tv_db.py /tmp/tests/test_retention_db.py /tmp/tests/test_acceptance_db.py /tmp/tests/test_mode_db.py
       - name: Backup and non-destructive restore rehearsal
         run: |
           bash -n scripts/backup.sh scripts/restore-check.sh

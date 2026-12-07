@@ -13,7 +13,7 @@ def test_settings_require_password():
 
 
 def test_production_is_blocked():
-    with pytest.raises(ValueError, match="DEMO"):
+    with pytest.raises(ValueError, match="PRODUCTION"):
         Settings(mode="PRODUCTION", db_password="synthetic")
 
 
@@ -26,8 +26,9 @@ def test_password_preserved_and_hidden():
 
 @pytest.fixture
 def client():
-    with TestClient(create_app(Settings(db_password="synthetic"))) as client:
-        yield client
+    with patch("app.main.enforce_mode"):
+        with TestClient(create_app(Settings(db_password="synthetic"))) as client:
+            yield client
 
 
 def test_home(client):
@@ -49,3 +50,10 @@ def test_readiness(client, available, code):
         response = client.get("/health/ready")
     assert response.status_code == code
     assert response.json() == {"status": "ok" if available else "unavailable"}
+
+
+def test_startup_fails_closed():
+    with patch("app.main.enforce_mode",side_effect=RuntimeError("mode mismatch")):
+        with pytest.raises(RuntimeError,match="mode mismatch"):
+            with TestClient(create_app(Settings(db_password="synthetic"))):
+                pytest.fail("Application must not start")
