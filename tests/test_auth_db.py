@@ -159,3 +159,16 @@ def test_logout_does_not_renew_cookie(state):
     assert response.status_code==303
     assert "Max-Age=0" in response.headers["set-cookie"]
     assert "Max-Age=1800" not in response.headers["set-cookie"]
+
+
+def test_admin_local_assets_and_status(state):
+    c,_=state
+    login(c,"demo-admin")
+    response=c.get("/admin/sync",headers={"HX-Request":"true"})
+    assert response.status_code==200
+    assert 'id="sync-status"' in response.text
+    assert 'hx-select="#sync-status"' in response.text
+    assert '/static/vendor/bootstrap.min.css' in response.text
+    assert '/static/vendor/htmx.min.js' in response.text
+    for path in ("bootstrap.min.css","htmx.min.js","bootstrap-LICENSE.txt","htmx-LICENSE.txt"):
+        assert c.get("/static/vendor/"+path).status_code==200

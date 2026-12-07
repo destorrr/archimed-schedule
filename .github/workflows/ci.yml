@@ -33,6 +33,9 @@ jobs:
           curl --fail --silent http://127.0.0.1:8000/health/live
           curl --fail --silent http://127.0.0.1:8000/health/ready
           curl --fail --silent http://127.0.0.1:8000/ | grep -q DEMO
+          curl --fail --silent http://127.0.0.1:8000/static/vendor/bootstrap.min.css -o /tmp/bootstrap.css
+          curl --fail --silent http://127.0.0.1:8000/static/vendor/htmx.min.js -o /tmp/htmx.js
+          test -s /tmp/bootstrap.css && test -s /tmp/htmx.js
           docker compose exec -T schedule-app alembic check
           docker compose exec -T schedule-app alembic upgrade head
           docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0007_heartbeat

@@ -1,29 +1,29 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Настройки экрана</title><link rel="stylesheet" href="/static/base.css"></head><body><main>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Настройки экрана</title><link rel="stylesheet" href="/static/vendor/bootstrap.min.css"><link rel="stylesheet" href="/static/base.css"></head><body class="admin-page"><main class="container shadow-sm rounded-3">
 <h1>{{ d.name }}</h1><p>{{ 'Включён' if d.enabled else 'Отключён' }}</p>
 <p><a href="/display/{{ d.slug }}">Ссылка ТВ</a> · <a href="/admin/displays/{{ d.id }}/preview">Предпросмотр расписания</a></p>
-<form method="post" action="/admin/displays/{{ d.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" value="{{ d.name }}" required></label><label>Ссылка <input name="slug" value="{{ d.slug }}" required></label>
-<label>Шаблон <select name="template_id"><option value="">Без шаблона</option>{% for t in templates %}<option value="{{ t.id }}" {% if d.template_id==t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
+<form method="post" action="/admin/displays/{{ d.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" value="{{ d.name }}" required></label><label>Ссылка <input class="form-control" name="slug" value="{{ d.slug }}" required></label>
+<label>Шаблон <select class="form-select" name="template_id"><option value="">Без шаблона</option>{% for t in templates %}<option value="{{ t.id }}" {% if d.template_id==t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
 <h2>Период и сортировка</h2>
-<label>Период <select name="mode">{% for value,label in [('today','Сегодня'),('week','Текущая неделя'),('next7','Ближайшие 7 дней')] %}<option value="{{ value }}" {% if filters.mode==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>Сортировка <select name="sort">{% for value,label in [('room','Кабинет'),('name','ФИО'),('specialty','Специальность'),('manual','Ручная')] %}<option value="{{ value }}" {% if filters.sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-{% for label in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}<label><input type="checkbox" name="days" value="{{ loop.index0 }}" {% if loop.index0 in filters.days %}checked{% endif %}>{{ label }}</label>{% endfor %}
-<h2>Корпуса</h2>{% for b in buildings %}<label><input type="checkbox" name="buildings" value="{{ b.source_id }}" {% if b.source_id in filters.buildings %}checked{% endif %}>{{ b.name }}</label>{% endfor %}
+<label>Период <select class="form-select" name="mode">{% for value,label in [('today','Сегодня'),('week','Текущая неделя'),('next7','Ближайшие 7 дней')] %}<option value="{{ value }}" {% if filters.mode==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Сортировка <select class="form-select" name="sort">{% for value,label in [('room','Кабинет'),('name','ФИО'),('specialty','Специальность'),('manual','Ручная')] %}<option value="{{ value }}" {% if filters.sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% for label in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}<label><input class="form-check-input" type="checkbox" name="days" value="{{ loop.index0 }}" {% if loop.index0 in filters.days %}checked{% endif %}>{{ label }}</label>{% endfor %}
+<h2>Корпуса</h2>{% for b in buildings %}<label><input class="form-check-input" type="checkbox" name="buildings" value="{{ b.source_id }}" {% if b.source_id in filters.buildings %}checked{% endif %}>{{ b.name }}</label>{% endfor %}
 <h2>Кабинеты</h2><p>Если ничего не выбрано, показываются все кабинеты выбранных корпусов.</p>
-{% for r in rooms %}<label><input type="checkbox" name="rooms" value="{{ r.source_id }}" {% if r.source_id in filters.rooms %}checked{% endif %}>{{ r.number }} — {{ r.name }} (корпус {{ r.building_id }})</label>{% endfor %}
-<h2>Врачи и ресурсы</h2><label>Режим <select name="selection"><option value="auto" {% if filters.selection=='auto' %}selected{% endif %}>Все, кроме отмеченных</option><option value="manual" {% if filters.selection=='manual' %}selected{% endif %}>Только отмеченные</option></select></label>
-{% for doctor in doctors %}<label><input type="checkbox" name="doctors" value="{{ doctor.source_id }}" {% if doctor.source_id in filters.doctors %}checked{% endif %}>{{ doctor.fullname }} ({{ doctor.source_id }})</label>{% endfor %}
+{% for r in rooms %}<label><input class="form-check-input" type="checkbox" name="rooms" value="{{ r.source_id }}" {% if r.source_id in filters.rooms %}checked{% endif %}>{{ r.number }} — {{ r.name }} (корпус {{ r.building_id }})</label>{% endfor %}
+<h2>Врачи и ресурсы</h2><label>Режим <select class="form-select" name="selection"><option value="auto" {% if filters.selection=='auto' %}selected{% endif %}>Все, кроме отмеченных</option><option value="manual" {% if filters.selection=='manual' %}selected{% endif %}>Только отмеченные</option></select></label>
+{% for doctor in doctors %}<label><input class="form-check-input" type="checkbox" name="doctors" value="{{ doctor.source_id }}" {% if doctor.source_id in filters.doctors %}checked{% endif %}>{{ doctor.fullname }} ({{ doctor.source_id }})</label>{% endfor %}
 <h3>Ручной порядок строк</h3><p>Переместите строки текущего сохранённого расписания вверх или вниз. Для изменения состава сначала сохраните фильтры. Новые строки добавляются в конец в порядке кабинетов. Отсутствующие сейчас строки сохраняют свой порядок.</p>
 <ol id="row-order-list">{% for row in order_rows %}<li data-pair="{{ row.doctor_id }}:{{ row.room_id }}">{{ row.building }} · {{ row.room }} · {{ row.doctor }} <button type="button" data-move="up" aria-label="Выше">↑</button> <button type="button" data-move="down" aria-label="Ниже">↓</button></li>{% endfor %}</ol>
 <input type="hidden" name="row_order" id="row-order" value="{% for pair in filters.row_order %}{{ pair[0] }}:{{ pair[1] }}{% if not loop.last %},{% endif %}{% endfor %}"><input type="hidden" name="order" value="{{ filters.order|join(',') }}">
 <button type="button" id="row-order-reset">Сбросить ручной порядок</button>
 <script src="/static/row_order.js" defer></script>
-<label><input type="checkbox" name="resources" {% if filters.resources %}checked{% endif %}>Показывать ресурсы</label>
-<label><input type="checkbox" name="online" {% if filters.online %}checked{% endif %}>Онлайн-консультации</label>
+<label><input class="form-check-input" type="checkbox" name="resources" {% if filters.resources %}checked{% endif %}>Показывать ресурсы</label>
+<label><input class="form-check-input" type="checkbox" name="online" {% if filters.online %}checked{% endif %}>Онлайн-консультации</label>
 <h2>Оформление</h2><p>Отметьте индивидуальные параметры; остальные наследуются от шаблона или настроек по умолчанию.</p>
 {% from 'style_fields.html' import fields %}{{ fields(style_values,style_labels,style) }}
-<button>Сохранить</button></form>
-<h2>Логотип</h2>{% if d.logo %}<img src="/admin/displays/{{ d.id }}/logo" alt="Логотип" width="160"><form method="post" action="/admin/displays/{{ d.id }}/logo/remove"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Удалить логотип</button></form>{% endif %}
-<form method="post" enctype="multipart/form-data" action="/admin/displays/{{ d.id }}/logo"><input type="hidden" name="csrf" value="{{ csrf }}"><label>PNG или JPEG, до 2 МБ <input type="file" name="file" accept="image/png,image/jpeg" required></label><button>Загрузить</button></form>
-<form method="post" action="/admin/displays/{{ d.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Отключить' if d.enabled else 'Включить' }}</button></form>
-<form method="post" action="/admin/displays/{{ d.id }}/copy"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новая ссылка <input name="slug" required></label><button>Копировать экран</button></form>
+<button class="btn btn-primary">Сохранить</button></form>
+<h2>Логотип</h2>{% if d.logo %}<img src="/admin/displays/{{ d.id }}/logo" alt="Логотип" width="160"><form method="post" action="/admin/displays/{{ d.id }}/logo/remove"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary">Удалить логотип</button></form>{% endif %}
+<form method="post" enctype="multipart/form-data" action="/admin/displays/{{ d.id }}/logo"><input type="hidden" name="csrf" value="{{ csrf }}"><label>PNG или JPEG, до 2 МБ <input type="file" name="file" accept="image/png,image/jpeg" required></label><button class="btn btn-primary">Загрузить</button></form>
+<form method="post" action="/admin/displays/{{ d.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary">{{ 'Отключить' if d.enabled else 'Включить' }}</button></form>
+<form method="post" action="/admin/displays/{{ d.id }}/copy"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новая ссылка <input class="form-control" name="slug" required></label><button class="btn btn-primary">Копировать экран</button></form>
 <a href="/admin/organizations/{{ d.organization_id }}/displays">Назад</a></main></body></html>
