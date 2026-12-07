@@ -151,3 +151,33 @@ def test_invalid_cache(browser_page):
     page.goto("http://demo.test/display/demo")
     expect(page.get_by_text("Нет связи с сервером. Сохранённое расписание отсутствует.")).to_be_visible()
     assert not errors
+
+
+def test_preview_rotates_without_network_or_cache(browser_page):
+    from playwright.sync_api import expect
+    page,errors=browser_page
+    calls=[]
+    initial=payload()
+    initial["style"]["footer"]="DEMO footer"
+    html='<meta charset="utf-8"><link rel="stylesheet" href="/static/tv.css"><div id="board" data-slug="demo" data-preview="true"></div><script type="application/json" id="initial">'+json.dumps(initial,ensure_ascii=False)+'</script><script src="/static/tv.js"></script>'
+    def route(r):
+        path=r.request.url.split("http://demo.test",1)[1]
+        if path=="/admin/displays/1/preview": r.fulfill(body=html,content_type="text/html; charset=utf-8")
+        elif path in ("/static/tv.js","/static/tv.css"):
+            r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_text(),content_type="application/javascript" if path.endswith(".js") else "text/css")
+        else:
+            calls.append(path)
+            r.fulfill(status=404)
+    page.route("http://demo.test/**",route)
+    page.add_init_script("localStorage.setItem('archimed-schedule:v1:demo','existing')")
+    page.clock.install()
+    page.goto("http://demo.test/admin/displays/1/preview")
+    expect(page.get_by_text("Страница 1 / 3")).to_be_visible()
+    expect(page.get_by_text("DEMO footer")).to_be_visible()
+    expect(page.get_by_text("Обновлено:",exact=False)).to_be_visible()
+    page.clock.run_for(3100)
+    expect(page.get_by_text("Страница 2 / 3")).to_be_visible()
+    page.clock.run_for(16000)
+    assert not [path for path in calls if path.startswith("/api/")]
+    assert page.evaluate("localStorage.getItem('archimed-schedule:v1:demo')")=="existing"
+    assert not errors
