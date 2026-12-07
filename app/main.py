@@ -27,9 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if app.state.settings.mode=="PRODUCTION":
                 from integration.archimed.runtime import sources
                 sources(app.state.settings)
-                enforce_mode(app.state.engine,app.state.settings)
-            elif database_ready(app.state.engine):
-                enforce_mode(app.state.engine,app.state.settings)
+            enforce_mode(app.state.engine,app.state.settings)
             yield
         finally:
             app.state.engine.dispose()

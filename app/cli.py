@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import hash_password, normalize_login
 from app.config import Settings
-from app.db import build_engine
+from app.db import build_engine, enforce_mode
 from app.models import User
 
 def main():
@@ -24,8 +24,10 @@ def main():
         encoded = hash_password(password)
     except ValueError as exc:
         parser.error(str(exc))
-    engine = build_engine(Settings.from_env())
+    settings=Settings.from_env()
+    engine = build_engine(settings)
     try:
+        enforce_mode(engine,settings)
         with Session(engine) as db:
             if db.scalar(select(User.id).where(User.login == login)):
                 parser.error("Логин уже существует")
