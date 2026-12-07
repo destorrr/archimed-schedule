@@ -123,3 +123,39 @@ def test_organization_activity(state):
         assert c.get(f"/admin/organizations/{a}").status_code==401
         login(c,"demo-resp")
         assert c.get(f"/admin/organizations/{a}").status_code==200
+
+
+def test_sliding_session_cookie(state):
+    from datetime import timedelta
+    from app.auth import digest, now
+    c,(a,b)=state
+    token=login(c,"demo-admin")
+    raw=c.cookies.get("schedule_session")
+    with Session(c.app.state.engine) as db:
+        db.get(AuthSession,digest(raw)).expires_at=now()+timedelta(seconds=30)
+        db.commit()
+    response=c.get(f"/admin/organizations/{a}")
+    assert response.status_code==200
+    cookie=response.headers["set-cookie"]
+    assert "Max-Age=1800" in cookie and "HttpOnly" in cookie and "Secure" in cookie and "SameSite=strict" in cookie
+    assert c.cookies.get("schedule_session")==raw
+    with Session(c.app.state.engine) as db:
+        assert db.get(AuthSession,digest(raw)).expires_at>now()+timedelta(minutes=29)
+    assert "set-cookie" not in c.get("/health/live").headers
+    assert "set-cookie" not in c.post("/admin/organizations",data={"name":"DEMO forbidden","csrf":"bad"}).headers
+    response=c.post("/admin/organizations",data={"name":"DEMO renewal","csrf":token},follow_redirects=False)
+    assert response.status_code==303 and "Max-Age=1800" in response.headers["set-cookie"]
+    with Session(c.app.state.engine) as db:
+        db.get(AuthSession,digest(raw)).expires_at=now()-timedelta(seconds=1)
+        db.commit()
+    response=c.get(f"/admin/organizations/{a}")
+    assert response.status_code==401 and "set-cookie" not in response.headers
+
+
+def test_logout_does_not_renew_cookie(state):
+    c,_=state
+    token=login(c,"demo-admin")
+    response=c.post("/admin/logout",data={"csrf":token},follow_redirects=False)
+    assert response.status_code==303
+    assert "Max-Age=0" in response.headers["set-cookie"]
+    assert "Max-Age=1800" not in response.headers["set-cookie"]

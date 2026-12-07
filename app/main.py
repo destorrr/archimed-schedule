@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import Settings
+from app.auth import COOKIE, IDLE
 from app.admin.routes import router as admin_router
 from app.admin.directory_routes import router as directory_router
 from app.db import build_engine, database_ready, enforce_mode
@@ -48,6 +49,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response=await call_next(request)
+        if (200 <= response.status_code < 400
+                and getattr(request.state, "authenticated_session", False)
+                and not any(value.startswith(COOKIE + "=") for value in response.headers.getlist("set-cookie"))):
+            response.set_cookie(COOKIE, request.cookies[COOKIE], httponly=True,
+                                secure=request.url.scheme == "https", samesite="strict",
+                                path="/", max_age=int(IDLE.total_seconds()))
         response.headers["X-Content-Type-Options"]="nosniff"
         response.headers["X-Frame-Options"]="DENY"
         response.headers["Referrer-Policy"]="no-referrer"

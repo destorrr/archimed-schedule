@@ -88,6 +88,7 @@ def current_user(db, request):
         if not org or not org.active:
             raise HTTPException(403, "Организация недоступна")
     session.expires_at = now() + IDLE
+    request.state.authenticated_session = True
     return user, session
 
 def require_admin(user):
