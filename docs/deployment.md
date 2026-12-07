@@ -56,3 +56,13 @@ docker compose -f docker-compose.yml -f compose.registry.yml exec schedule-app p
 ```
 
 Обновление: сохранить дамп и .env, остановить schedule-sync, выбрать проверенный новый REGISTRY_IMAGE, выполнить pull и up --no-build --wait тем же набором файлов. Проверить готовность, вход, расписание и экраны. При несовместимой миграции восстановление прежнего образа требует совместимого дампа, сначала проверить на отдельной БД. Не использовать down -v. Локальная сборка остаётся доступной через основной docker-compose.yml. Образы с ODBC или корпоративным CA не публикуются; production строится локально по docs/pilot.md. Workflow не выпускает v1.0.0 и не развёртывает сервер автоматически.
+
+## Локальный DEMO по HTTP (D1)
+
+По умолчанию HTTP-администрирование запрещено. Для теста на Linux-хосте без TLS оставьте APP_BIND=127.0.0.1, сначала запустите Compose, затем определите адрес gateway сети приложения:
+
+```sh
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q schedule-app)"
+```
+
+В локальном .env задайте DEMO_HTTP=true и DEMO_HTTP_ALLOWED_IPS=127.0.0.1,::1,<фактический IP gateway> (замените placeholder). Пересоздайте приложение: `docker compose up -d --no-build --wait schedule-app`. Проверьте `curl -f http://127.0.0.1:8000/admin/login`. Доступ с другой машины — только через SSH-туннель или доверенный HTTPS reverse proxy. Не публикуйте порт в LAN при DEMO_HTTP=true; приложение отклоняет не-loopback APP_BIND и адреса вне списка. Не разрешайте прокси/gateway, который пересылает запросы недоверенных клиентов; на иных Docker-сетях проверяйте фактический адрес. Не используйте этот режим в PRODUCTION. После проверки верните DEMO_HTTP=false.

@@ -46,6 +46,14 @@ jobs:
           docker compose -f docker-compose.yml -f compose.registry.yml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert all("build" not in s[k] and s[k]["image"]=="archimed-schedule:local" and s[k]["environment"]["APP_MODE"]=="DEMO" for k in ("schedule-app","schedule-sync"))'
           docker compose -f docker-compose.yml -f compose.registry.yml up -d --no-build --pull never --wait --wait-timeout 180
           curl --fail --silent http://127.0.0.1:8000/health/ready
+      - name: DEMO host HTTP access (D1)
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 403
+          gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q schedule-app)")
+          DEMO_HTTP=true DEMO_HTTP_ALLOWED_IPS="127.0.0.1,::1,$gateway" docker compose up -d --no-build --wait --wait-timeout 180 schedule-app
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 200
+          docker compose up -d --no-build --wait --wait-timeout 180 schedule-app
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 403
       - name: Authentication and synchronization integration tests
         run: |
           docker compose stop schedule-sync
