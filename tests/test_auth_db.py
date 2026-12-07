@@ -73,3 +73,28 @@ def test_four_character_password(state):
     data={"login":"demo-short","password":"abcd","role":"responsible","organization_id":str(a),"csrf":token}
     assert c.post("/admin/users",data={**data,"password":"abc"},follow_redirects=False).status_code==422
     assert c.post("/admin/users",data=data,follow_redirects=False).status_code==303
+
+
+def test_reassign_responsible(state):
+    c,(a,b)=state
+    token=login(c,"demo-resp")
+    with Session(c.app.state.engine) as db:
+        from sqlalchemy import select
+        uid=db.scalar(select(User.id).where(User.login=="demo-resp"))
+    path=f"/admin/users/{uid}/organization"
+    assert c.post(path,data={"organization_id":b,"csrf":token}).status_code==403
+    c.post("/admin/logout",data={"csrf":token},follow_redirects=False)
+    admin_token=login(c,"demo-admin")
+    assert c.post(path,data={"organization_id":b,"csrf":"bad"}).status_code==403
+    # A separate browser has a live responsible session during reassignment.
+    with TestClient(c.app,base_url="https://testserver") as other:
+        # Reset only the synthetic login limiter to avoid coupling to prior logins.
+        with Session(c.app.state.engine) as db:
+            db.execute(delete(LoginThrottle))
+            db.commit()
+        login(other,"demo-resp")
+        assert c.post(path,data={"organization_id":b,"csrf":admin_token},follow_redirects=False).status_code==303
+        assert other.get(f"/admin/organizations/{a}").status_code==401
+        login(other,"demo-resp")
+        assert other.get(f"/admin/organizations/{a}").status_code==403
+        assert other.get(f"/admin/organizations/{b}").status_code==200

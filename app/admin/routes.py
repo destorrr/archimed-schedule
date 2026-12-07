@@ -188,6 +188,29 @@ def create_user(request: Request, login: str = Form(), password: str = Form(),
         commit(db)
     return redirect("/admin")
 
+
+@router.post("/users/{user_id}/organization")
+def reassign_user(request: Request, user_id: int, organization_id: int = Form(), csrf: str = Form()):
+    with Session(request.app.state.engine) as db:
+        actor, s = current_user(db, request)
+        require_admin(actor)
+        csrf_check(s, csrf)
+        user = db.get(User, user_id)
+        if not user:
+            raise HTTPException(404, "Пользователь не найден")
+        if user.role != "responsible":
+            raise HTTPException(422, "Назначение доступно только ответственным")
+        org = scoped_organization(db, actor, organization_id)
+        if not org.active:
+            raise HTTPException(422, "Организация отключена")
+        if user.organization_id != org.id:
+            audit(db, actor, "user.organization.from", user.id, user.organization_id)
+            user.organization_id = org.id
+            db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+            audit(db, actor, "user.organization.to", user.id, org.id)
+        commit(db)
+    return redirect("/admin")
+
 @router.post("/users/{user_id}/toggle")
 def toggle_user(request: Request, user_id: int, csrf: str = Form()):
     with Session(request.app.state.engine) as db:
