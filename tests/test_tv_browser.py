@@ -92,13 +92,16 @@ def test_fullhd_4k(browser_page):
     page.goto("http://demo.test/display/demo")
     page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
     page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
+    page.evaluate("async()=>{await document.fonts.ready; await new Promise(requestAnimationFrame);}")
     for width,height in [(1920,1080),(3840,2160)]:
         page.set_viewport_size({"width":width,"height":height})
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
         expect(page.locator("tbody tr")).to_have_count(9)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
-        assert page.locator("table").bounding_box()["y"]+page.locator("table").bounding_box()["height"] <= page.locator("footer").bounding_box()["y"]
-        assert page.locator("footer").bounding_box()["y"]+page.locator("footer").bounding_box()["height"] <= height
+        bounds=page.evaluate('()=>({table:document.querySelector("table").getBoundingClientRect().bottom,footer:document.querySelector("footer").getBoundingClientRect().top,bottom:document.querySelector("footer").getBoundingClientRect().bottom})')
+        assert bounds["table"]<=bounds["footer"]
+        assert bounds["bottom"]<=height
         assert page.locator("tbody tr").first.locator(".interval").all_text_contents()==["08:00–12:00","13:00–16:00"]
     assert not errors
 
