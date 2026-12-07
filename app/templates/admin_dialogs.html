@@ -1,0 +1,5 @@
+{% macro open_dialog(id,label,primary=false) %}<button type="button" class="btn {{ 'btn-primary' if primary else 'btn-outline-secondary' }} btn-sm" data-dialog="{{ id }}">{{ label }}</button>{% endmacro %}
+{% macro modal(id,title) %}<dialog id="{{ id }}" class="admin-dialog" aria-labelledby="{{ id }}-title"><div class="dialog-heading"><h2 id="{{ id }}-title">{{ title }}</h2><button type="button" class="btn btn-outline-secondary btn-sm" data-close-dialog aria-label="Закрыть">×</button></div>{{ caller() }}</dialog>{% endmacro %}
+{% macro csrf_field(csrf) %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro actions(label) %}<div class="dialog-actions"><button type="button" class="btn btn-outline-secondary" data-close-dialog>Отмена</button><button class="btn btn-primary">{{ label }}</button></div>{% endmacro %}
+{% macro search(label) %}<div class="table-toolbar"><label>{{ label }}<input class="form-control" type="search" data-table-search placeholder="Введите название или имя"></label><span data-table-count aria-live="polite"></span></div>{% endmacro %}

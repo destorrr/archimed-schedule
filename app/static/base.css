@@ -61,3 +61,20 @@ form { margin: 12px 0; } label { display: block; margin: 8px 0; } input, select,
 .admin-shell .table td,.admin-shell .table th{padding:10px}
 @media(max-width:1100px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.admin-sidebar{position:static;width:auto}.admin-sidebar nav{display:flex;flex-wrap:wrap;gap:3px}.nav-caption{display:none}.admin-shell .admin-workspace{margin:0;padding:16px}.overview-grid{gap:8px}.account{display:flex;align-items:center;gap:8px}.account form{margin:0}}
+
+/* Compact management tables and native modal dialogs. */
+.admin-shell [hidden]{display:none!important}
+.table-toolbar{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px;color:#64748b}
+.table-toolbar label{margin:0;width:min(100%,320px);font-size:12px}
+.table-toolbar input{margin-top:5px}
+.table-actions{width:1%;white-space:nowrap}
+.state-label{display:inline-block;font-size:12px;padding:3px 8px;border-radius:4px;background:#f1f5f9;color:#64748b}
+.state-label.state-active{background:#e8f5ed;color:#166534}
+.admin-dialog{width:min(480px,calc(100% - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:22px;color:#172033;background:#fff;box-shadow:0 12px 40px #17203325}
+.admin-dialog::backdrop{background:#17203366}
+.dialog-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.dialog-heading h2{margin:0}
+.admin-dialog label{margin:12px 0}
+.admin-dialog input,.admin-dialog select{margin-top:4px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+@media(max-width:900px){.table-actions{white-space:normal;min-width:150px}}
