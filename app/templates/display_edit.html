@@ -12,7 +12,11 @@
 {% for r in rooms %}<label><input type="checkbox" name="rooms" value="{{ r.source_id }}" {% if r.source_id in filters.rooms %}checked{% endif %}>{{ r.number }} — {{ r.name }} (корпус {{ r.building_id }})</label>{% endfor %}
 <h2>Врачи и ресурсы</h2><label>Режим <select name="selection"><option value="auto" {% if filters.selection=='auto' %}selected{% endif %}>Все, кроме отмеченных</option><option value="manual" {% if filters.selection=='manual' %}selected{% endif %}>Только отмеченные</option></select></label>
 {% for doctor in doctors %}<label><input type="checkbox" name="doctors" value="{{ doctor.source_id }}" {% if doctor.source_id in filters.doctors %}checked{% endif %}>{{ doctor.fullname }} ({{ doctor.source_id }})</label>{% endfor %}
-<label>Ручной порядок (ID врачей через запятую) <input name="order" value="{{ filters.order|join(', ') }}"></label>
+<h3>Ручной порядок строк</h3><p>Переместите строки текущего сохранённого расписания вверх или вниз. Для изменения состава сначала сохраните фильтры. Новые строки добавляются в конец в порядке кабинетов. Отсутствующие сейчас строки сохраняют свой порядок.</p>
+<ol id="row-order-list">{% for row in order_rows %}<li data-pair="{{ row.doctor_id }}:{{ row.room_id }}">{{ row.building }} · {{ row.room }} · {{ row.doctor }} <button type="button" data-move="up" aria-label="Выше">↑</button> <button type="button" data-move="down" aria-label="Ниже">↓</button></li>{% endfor %}</ol>
+<input type="hidden" name="row_order" id="row-order" value="{% for pair in filters.row_order %}{{ pair[0] }}:{{ pair[1] }}{% if not loop.last %},{% endif %}{% endfor %}"><input type="hidden" name="order" value="{{ filters.order|join(',') }}">
+<button type="button" id="row-order-reset">Сбросить ручной порядок</button>
+<script src="/static/row_order.js" defer></script>
 <label><input type="checkbox" name="resources" {% if filters.resources %}checked{% endif %}>Показывать ресурсы</label>
 <label><input type="checkbox" name="online" {% if filters.online %}checked{% endif %}>Онлайн-консультации</label>
 <h2>Оформление</h2><p>Отметьте индивидуальные параметры; остальные наследуются от шаблона или настроек по умолчанию.</p>

@@ -59,3 +59,36 @@ def test_security_response_and_session(state):
     r=c.get("/admin",follow_redirects=False)
     assert r.status_code==303 and r.headers["location"]=="/admin/login"
     assert c.get(f"/admin/organizations/{a}").status_code==401
+
+
+def test_manual_order_same_doctor_multiple_rooms(state):
+    from app.models import MisSchedule
+    c,(a,b)=state
+    engine=c.app.state.engine
+    today=date(2026,12,7)
+    assert sync_directories(engine,DemoDirectories())=="success"
+    assert run_once(engine,DemoSource(),today)=="success"
+    with Session(engine) as db:
+        db.add_all([OrganizationBuilding(building_id=1,organization_id=a),OrganizationBuilding(building_id=2,organization_id=a)])
+        db.add(MisSchedule(source_id=999999,doctor_id=1,room_id=2,shift_date=today,start_minute=600,end_minute=660,day_type=0))
+        db.commit()
+        d=Display(organization_id=a,name="DEMO order",slug="demo-order",enabled=True,style={},filters={"buildings":[1,2],"sort":"manual","row_order":[[1,2],[2,2],[1,1]]})
+        db.add(d);db.flush();did=d.id;db.commit()
+        rows=snapshot(db,d,today)["rows"]
+        assert [row["doctor"] for row in rows]==["DEMO Врач Первый","DEMO Врач Второй","DEMO Врач Первый"]
+        assert rows[0]["room"]!=rows[2]["room"]
+        assert all("doctor_id" not in row and "room_id" not in row for row in rows)
+    token=login(c,"demo-resp")
+    assert c.get(f"/admin/displays/{did}").status_code==200
+    import json
+    data={"csrf":token,"name":"DEMO order","slug":"demo-order","style_json":"{}","filters_json":json.dumps({"buildings":[1,2],"sort":"manual","row_order":[[2,1]]})}
+    assert c.post(f"/admin/displays/{did}",data=data,follow_redirects=False).status_code==403
+
+    # A missing shift in the next snapshot must not block editing or copying.
+    with Session(engine) as db:
+        from sqlalchemy import delete
+        db.execute(delete(MisSchedule).where(MisSchedule.source_id==999999))
+        db.commit()
+    data["filters_json"]=json.dumps({"buildings":[1,2],"sort":"manual","row_order":[[1,2],[2,2],[1,1]]})
+    assert c.post(f"/admin/displays/{did}",data=data,follow_redirects=False).status_code==303
+    assert c.post(f"/admin/displays/{did}/copy",data={"csrf":token,"slug":"demo-order-copy"},follow_redirects=False).status_code==303

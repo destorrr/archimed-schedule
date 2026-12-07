@@ -35,6 +35,7 @@ class Filters(BaseModel):
     rooms: list[int]=Field(default_factory=list,max_length=1000)
     doctors: list[int]=Field(default_factory=list,max_length=3000)
     order: list[int]=Field(default_factory=list,max_length=3000)
+    row_order: list[tuple[int,int]]=Field(default_factory=list,max_length=3000)
     days: list[int]=Field(default_factory=lambda:list(range(7)),min_length=1,max_length=7)
     resources: bool=False
     online: bool=False
@@ -44,6 +45,13 @@ class Filters(BaseModel):
     def ids(cls,v):
         if any(x<=0 or x>9223372036854775807 for x in v) or len(set(v))!=len(v):
             raise ValueError("Invalid IDs")
+        return v
+
+    @field_validator("row_order")
+    @classmethod
+    def pairs(cls,v):
+        if len(set(v))!=len(v) or any(not 0<x<=9223372036854775807 for pair in v for x in pair):
+            raise ValueError("Invalid row order")
         return v
 
     @field_validator("days")

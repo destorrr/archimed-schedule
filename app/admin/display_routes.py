@@ -38,7 +38,7 @@ def choices(db,org_id):
     templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id).order_by(DisplayTemplate.name)).all()
     return buildings,rooms,doctors,templates
 
-def validate_filters(db,org_id,filters):
+def validate_filters(db,org_id,filters,previous=None):
     buildings,rooms,doctors,_=choices(db,org_id)
     if not set(filters.buildings)<= {b.source_id for b in buildings}:
         raise HTTPException(403,"Недоступный корпус")
@@ -47,6 +47,19 @@ def validate_filters(db,org_id,filters):
     ids={d.source_id for d in doctors}
     if not set(filters.doctors+filters.order)<=ids:
         raise HTTPException(403,"Недоступный врач")
+    # Existing order entries are local preferences, not grants of access.
+    # Keep temporarily missing pairs; validate only newly submitted pairs.
+    previous_pairs=set(previous.row_order) if previous else set()
+    new_pairs=set(filters.row_order)-previous_pairs
+    if new_pairs:
+        room_ids={r.source_id for r in rooms if r.building_id in filters.buildings and (not filters.rooms or r.source_id in filters.rooms)}
+        if any(doc not in ids or room not in room_ids for doc,room in new_pairs):
+            raise HTTPException(403,"Недоступная строка расписания")
+        from app.models import MisSchedule
+        pairs=set(db.execute(select(MisSchedule.doctor_id,MisSchedule.room_id).where(
+            MisSchedule.room_id.in_(room_ids),MisSchedule.doctor_id.in_(ids)).distinct()).tuples())
+        if not new_pairs<=pairs:
+            raise HTTPException(403,"Недоступная строка расписания")
 
 def parse_config(style_json,filters_json):
     try:
@@ -95,7 +108,12 @@ def edit(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         buildings,rooms,doctors,templates=choices(db,d.organization_id)
-        response=page(request,"display_edit.html",d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        # The editor always shows the saved manual ordering, even if another
+        # sort mode is currently selected.
+        from types import SimpleNamespace
+        order_display=SimpleNamespace(organization_id=d.organization_id,filters={**d.filters,"sort":"manual"})
+        order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
+        response=page(request,"display_edit.html",order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 
@@ -111,7 +129,7 @@ def save(request:Request,display_id:int,csrf:str=Form(),name:str=Form(),slug:str
         except ValueError: raise HTTPException(422,"Некорректный шаблон") from None
         t=get_template(db,d.organization_id,tid)
         style,filters=parse_config(style_json,filters_json)
-        validate_filters(db,d.organization_id,filters)
+        validate_filters(db,d.organization_id,filters,Filters.model_validate(d.filters))
         d.name,d.slug,d.template_id=name.strip(),slug,tid
         d.style,d.filters=style,filters.model_dump()
         effective_style(d,t)
@@ -126,7 +144,7 @@ def toggle(request:Request,display_id:int,csrf:str=Form()):
         d=get_display(db,user,display_id)
         csrf_check(s,csrf)
         if not d.enabled:
-            validate_filters(db,d.organization_id,Filters.model_validate(d.filters))
+            validate_filters(db,d.organization_id,Filters.model_validate(d.filters),Filters.model_validate(d.filters))
         d.enabled=not d.enabled
         audit(db,user,"display.toggle",d.id,d.organization_id)
         commit(db)
@@ -139,7 +157,7 @@ def copy_display(request:Request,display_id:int,csrf:str=Form(),slug:str=Form())
         d=get_display(db,user,display_id)
         csrf_check(s,csrf)
         if not slug_valid(slug): raise HTTPException(422,"Некорректная ссылка")
-        validate_filters(db,d.organization_id,Filters.model_validate(d.filters))
+        validate_filters(db,d.organization_id,Filters.model_validate(d.filters),Filters.model_validate(d.filters))
         get_template(db,d.organization_id,d.template_id)
         new=Display(organization_id=d.organization_id,name=(d.name+" — копия")[:200],slug=slug,enabled=False,style=dict(d.style),filters=dict(d.filters),template_id=d.template_id,logo=d.logo)
         db.add(new)
