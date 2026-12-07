@@ -41,7 +41,13 @@ def login_page(request: Request):
         db.execute(delete(AuthSession).where(AuthSession.expires_at <= now()))
         old = session_for(db, request)
         if old and old.user_id is not None:
-            return redirect("/admin")
+            user = db.get(User, old.user_id)
+            org = db.get(Organization, user.organization_id) if user and user.role == "responsible" else None
+            if user and user.active and (user.role == "admin" or (org and org.active)):
+                db.commit()
+                return redirect("/admin")
+            db.delete(old)
+            old = None
         if old:
             response = page(request, "login.html", csrf=old.csrf)
         else:
@@ -71,6 +77,12 @@ def login(request: Request, login: str = Form(), password: str = Form(), csrf: s
             name = ""
         if name and not consume_attempt(db, digest("login:" + name)):
             raise HTTPException(429, "Слишком много попыток. Повторите позже.")
+        # Serialize new sessions with account revocation and password changes.
+        db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
+        s = session_for(db, request)
+        csrf_check(s, csrf)
+        if s.user_id is not None:
+            raise HTTPException(403, "Сеанс уже авторизован")
         user = db.scalar(select(User).where(User.login == name))
         valid = verify_password(user.password_hash if user else DUMMY, password)
         if not user or not valid or not user.active:
@@ -163,6 +175,7 @@ def rename_org(request: Request, org_id: int, name: str = Form(), csrf: str = Fo
 @router.post("/organizations/{org_id}/active")
 def set_org_active(request: Request, org_id: int, active: bool = Form(), csrf: str = Form()):
     with Session(request.app.state.engine) as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
         actor, s = current_user(db, request)
         require_admin(actor)
         csrf_check(s, csrf)
@@ -209,6 +222,7 @@ def create_user(request: Request, login: str = Form(), password: str = Form(),
 @router.post("/users/{user_id}/organization")
 def reassign_user(request: Request, user_id: int, organization_id: int = Form(), csrf: str = Form()):
     with Session(request.app.state.engine) as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
         actor, s = current_user(db, request)
         require_admin(actor)
         csrf_check(s, csrf)
@@ -255,6 +269,7 @@ def toggle_user(request: Request, user_id: int, csrf: str = Form(), active: bool
 @router.post("/users/{user_id}/password")
 def reset_password(request: Request, user_id: int, password: str = Form(), csrf: str = Form()):
     with Session(request.app.state.engine) as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
         actor, s = current_user(db, request)
         require_admin(actor)
         csrf_check(s, csrf)

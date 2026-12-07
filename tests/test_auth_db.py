@@ -198,3 +198,42 @@ def test_admin_activity_and_self_password_reset(state):
     assert response.status_code==303
     assert "Max-Age=0" in response.headers["set-cookie"]
     assert c.get(f"/admin/organizations/{a}").status_code==401
+
+
+@pytest.mark.parametrize("inactive_org",[False,True])
+def test_invalid_existing_session_recovers_login(state,inactive_org):
+    from sqlalchemy import select
+    from app.auth import digest
+    c,(a,b)=state
+    login(c,"demo-resp")
+    raw=c.cookies.get("schedule_session")
+    with Session(c.app.state.engine) as db:
+        if inactive_org:
+            db.get(Organization,a).active=False
+        else:
+            db.scalar(select(User).where(User.login=="demo-resp")).active=False
+        db.commit()
+    response=c.get("/admin",follow_redirects=True)
+    assert response.status_code==200
+    assert response.url.path=="/admin/login"
+    assert c.cookies.get("schedule_session")!=raw
+    with Session(c.app.state.engine) as db:
+        assert db.get(AuthSession,digest(raw)) is None
+        assert db.get(AuthSession,digest(c.cookies.get("schedule_session"))).user_id is None
+
+
+def test_reset_other_password_revokes_sessions(state):
+    from sqlalchemy import select
+    c,(a,b)=state
+    token=login(c,"demo-admin")
+    with Session(c.app.state.engine) as db:
+        uid=db.scalar(select(User.id).where(User.login=="demo-resp"))
+    with TestClient(c.app,base_url="https://testserver") as other:
+        login(other,"demo-resp")
+        response=c.post(f"/admin/users/{uid}/password",data={"csrf":token,"password":"synthetic-new-password"},follow_redirects=False)
+        assert response.status_code==303
+        assert other.get(f"/admin/organizations/{a}").status_code==401
+        assert c.get("/admin").status_code==200
+        csrf_token=csrf(other.get("/admin/login"))
+        response=other.post("/admin/login",data={"login":"demo-resp","password":"synthetic-new-password","csrf":csrf_token},follow_redirects=False)
+        assert response.status_code==303
