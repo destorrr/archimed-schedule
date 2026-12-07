@@ -84,11 +84,13 @@ jobs:
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Synthetic CI Root' -addext 'basicConstraints=critical,CA:TRUE' -keyout "$tmp/key.pem" -out "$tmp/root.crt"
-          docker build --target production-ca --build-arg ACCEPT_ODBC_EULA=Y --secret id=mis_ca,src="$tmp/root.crt" -t archimed-schedule:ca-ci .
+          export MIS_CA_SHA256=$(sha256sum "$tmp/root.crt" | cut -d " " -f 1)
+          docker build --target production-ca --build-arg ACCEPT_ODBC_EULA=Y --build-arg MIS_CA_SHA256 --secret id=mis_ca,src="$tmp/root.crt" -t archimed-schedule:ca-ci .
           docker run --rm --network none archimed-schedule:ca-ci openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt /usr/local/share/ca-certificates/mis-root.crt
           docker run --rm --network none archimed-schedule:ca-ci python -c 'import os; from integration.archimed.runtime import verify_driver; assert os.getuid()!=0; verify_driver()'
           MIS_CA_FILE="$tmp/root.crt" POSTGRES_PASSWORD=synthetic-ci-only docker compose -f docker-compose.yml -f compose.ca.yml config --quiet
-          if docker build --target production-ca --build-arg ACCEPT_ODBC_EULA=Y --secret id=mis_ca,src="$tmp/key.pem" -t archimed-schedule:invalid-ca-ci .; then
+          export MIS_CA_SHA256=$(sha256sum "$tmp/key.pem" | cut -d " " -f 1)
+          if docker build --target production-ca --build-arg ACCEPT_ODBC_EULA=Y --build-arg MIS_CA_SHA256 --secret id=mis_ca,src="$tmp/key.pem" -t archimed-schedule:invalid-ca-ci .; then
             echo "Invalid CA accepted"
             exit 1
           fi

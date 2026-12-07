@@ -33,8 +33,11 @@ USER schedule
 # Build secret is supplied by the operator; no CA file enters the build context.
 FROM production AS production-ca
 USER root
+ARG MIS_CA_SHA256
 RUN --mount=type=secret,id=mis_ca,required=true \
-    test -s /run/secrets/mis_ca \
+    test -n "$MIS_CA_SHA256" \
+    && test "$(sha256sum /run/secrets/mis_ca | cut -d ' ' -f 1)" = "$MIS_CA_SHA256" \
+    && test -s /run/secrets/mis_ca \
     && test "$(grep -c '^-----BEGIN CERTIFICATE-----$' /run/secrets/mis_ca)" = 1 \
     && ! grep -q 'PRIVATE KEY' /run/secrets/mis_ca \
     && openssl x509 -in /run/secrets/mis_ca -noout -checkend 0 \

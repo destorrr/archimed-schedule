@@ -3,11 +3,15 @@ services:
   schedule-app:
     build:
       target: production-ca
+      args:
+        MIS_CA_SHA256: ${MIS_CA_SHA256:?Set MIS_CA_SHA256 to the SHA256 of the certificate file}
       secrets:
         - mis_ca
   schedule-sync:
     build:
       target: production-ca
+      args:
+        MIS_CA_SHA256: ${MIS_CA_SHA256:?Set MIS_CA_SHA256 to the SHA256 of the certificate file}
       secrets:
         - mis_ca
 secrets:
