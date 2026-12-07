@@ -68,7 +68,7 @@ def session_for(db, request, authenticated=False):
     raw = request.cookies.get(COOKIE, "")
     if not raw or len(raw) > 128:
         return None
-    s = db.get(AuthSession, digest(raw))
+    s = db.get(AuthSession, digest(raw), populate_existing=True)
     if not s or s.expires_at <= now() or (authenticated and s.user_id is None):
         return None
     return s
@@ -86,7 +86,7 @@ def current_user(db, request):
     if user.role == "responsible":
         org = db.get(Organization, user.organization_id)
         if not org or not org.active:
-            raise HTTPException(403, "Организация недоступна")
+            raise HTTPException(401, "Войдите в систему")
     session.expires_at = now() + IDLE
     request.state.authenticated_session = True
     return user, session
