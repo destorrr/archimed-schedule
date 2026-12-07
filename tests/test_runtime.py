@@ -17,6 +17,15 @@ def test_production_requires_all_gates(monkeypatch):
     with pytest.raises(ValueError): sources(cfg)
     monkeypatch.setenv("MIS_PREFLIGHT_ENABLED","true")
     for key in ("SERVER","LOGIN","PASSWORD"): monkeypatch.setenv("MIS_"+key,"synthetic")
+    monkeypatch.setattr("integration.archimed.runtime.verify_driver",lambda:None)
     a,b=sources(cfg)
     assert isinstance(a,ArchimedSource) and isinstance(b,ArchimedDirectories)
     with pytest.raises(ValueError): sources(cfg,True)
+
+
+def test_missing_driver(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from integration.archimed.runtime import verify_driver
+    monkeypatch.setitem(sys.modules,"pyodbc",SimpleNamespace(drivers=lambda:[]))
+    with pytest.raises(ValueError,match="ODBC Driver 18"): verify_driver()

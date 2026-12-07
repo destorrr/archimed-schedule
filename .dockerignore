@@ -1,6 +1,7 @@
 **
 !Dockerfile
 !requirements.txt
+!requirements-pilot.txt
 !app/
 !app/**
 !integration/

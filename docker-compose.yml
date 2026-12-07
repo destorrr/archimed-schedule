@@ -28,8 +28,12 @@ services:
     restart: unless-stopped
 
   schedule-app:
-    image: archimed-schedule:local
-    build: .
+    image: archimed-schedule:${APP_IMAGE_TAG:-local}
+    build:
+      context: .
+      target: ${APP_BUILD_TARGET:-demo}
+      args:
+        ACCEPT_ODBC_EULA: ${ACCEPT_ODBC_EULA:-N}
     environment: *app-env
     depends_on:
       schedule-db:
@@ -46,8 +50,12 @@ services:
     restart: unless-stopped
 
   schedule-sync:
-    image: archimed-schedule:local
-    build: .
+    image: archimed-schedule:${APP_IMAGE_TAG:-local}
+    build:
+      context: .
+      target: ${APP_BUILD_TARGET:-demo}
+      args:
+        ACCEPT_ODBC_EULA: ${ACCEPT_ODBC_EULA:-N}
     environment: *app-env
     depends_on:
       schedule-app:
