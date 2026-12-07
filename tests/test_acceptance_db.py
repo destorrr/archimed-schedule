@@ -37,11 +37,13 @@ def test_periods_and_projection(state):
         d.filters={"buildings":[1,2],"selection":"auto","doctors":[1]}
         assert len(snapshot(db,d,today)["rows"])==1
         d.filters={"buildings":[1,2],"sort":"manual","order":[2,1]}
-        assert snapshot(db,d,today)["rows"][0]["room"]=="202"
+        assert snapshot(db,d,today)["rows"][0]["doctor"]=="DEMO Врач Второй"
 
 def test_security_response_and_session(state):
     c,(a,b)=state
-    assert c.get("/admin").status_code==401
+    r=c.get("/admin",follow_redirects=False)
+    assert r.status_code==303 and r.headers["location"]=="/admin/login"
+    assert c.get(f"/admin/organizations/{a}").status_code==401
     token=login(c,"demo-admin")
     secret="SYNTHETIC-NOT-FOR-RESPONSE"
     r=c.post("/admin/users",data={"password":secret,"csrf":token})
@@ -54,4 +56,6 @@ def test_security_response_and_session(state):
     assert "password_hash" not in r.text
     assert c.get("http://testserver/admin").status_code==403
     assert c.post("/admin/logout",data={"csrf":token},follow_redirects=False).status_code==303
-    assert c.get("/admin").status_code==401
+    r=c.get("/admin",follow_redirects=False)
+    assert r.status_code==303 and r.headers["location"]=="/admin/login"
+    assert c.get(f"/admin/organizations/{a}").status_code==401
