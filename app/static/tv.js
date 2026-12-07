@@ -5,9 +5,23 @@ var root=document.getElementById("board"), slug=root.getAttribute("data-slug"),
     current=JSON.parse(document.getElementById("initial").textContent), page=0, timer=null,
     clock=null, disconnected=false;
 var cacheKey="archimed-schedule:v1:"+slug;
+function usable(value){
+    return value&&value.enabled===true&&typeof value.version==="string"&&value.style&&
+        value.style.rows>=1&&value.style.rows<=30&&value.style.seconds>=3&&value.style.seconds<=300&&
+        value.data&&Array.isArray(value.data.rows)&&Array.isArray(value.data.days)&&
+        (value.data.status==="ready"||value.data.status==="empty"||value.data.status==="partial")&&
+        value.data.rows.every(function(row){return row&&Array.isArray(row.cells)&&row.cells.length===value.data.days.length&&row.cells.every(function(cell){return Array.isArray(cell);});});
+}
+function recover(){
+    try{
+        var saved=JSON.parse(localStorage.getItem(cacheKey));
+        if(usable(saved))return saved;
+    }catch(e){}
+    return null;
+}
 function remember(value){
     try{
-        if(value.enabled&&value.data&&value.data.status!=="pending")localStorage.setItem(cacheKey,JSON.stringify(value));
+        if(usable(value))localStorage.setItem(cacheKey,JSON.stringify(value));
         else localStorage.removeItem(cacheKey);
     }catch(e){}
 }
@@ -16,14 +30,14 @@ function pad(n){return n<10?"0"+n:String(n);}
 function clinicClock(){var d=new Date(Date.now()+7*3600000);return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1)+"."+d.getUTCFullYear()+" "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}
 function render(){
     root.textContent="";clock=null;
-    if(!current.enabled){root.style.background="#ffffff";root.style.color="#172033";root.style.fontSize="2.5vw";node("h1",root,"Информационное табло временно недоступно");return;}
+    if(!current.enabled){root.style.background="#ffffff";root.style.color="#172033";root.style.fontSize="2.5vw";node("h1",root,"Информационное табло временно недоступно");if(current.unavailable)node("p",root,"Нет связи с сервером. Сохранённое расписание отсутствует.");return;}
     var s=current.style,d=current.data,i,j,r,tr,cell,table,head,header=node("header",root);
     root.style.background=s.background;root.style.color=s.foreground;root.style.fontSize=(s.font_size/19.2)+"vw";
     if(current.logo_url){var img=node("img",header);img.className="logo";img.src=current.logo_url;img.alt="Логотип";}
     node("h1",header,s.heading);
     if(s.show_clock){clock=node("div",root,clinicClock());clock.className="meta";}
     if(s.show_updated&&d.updated){var u=new Date(d.updated);var local=new Date(u.getTime()+7*3600000);node("div",root,"Обновлено: "+pad(local.getUTCDate())+"."+pad(local.getUTCMonth()+1)+" "+pad(local.getUTCHours())+":"+pad(local.getUTCMinutes())).className="meta";}
-    if(disconnected)node("div",root,"Нет связи с сервером. Последние полученные данные.").id="offline";
+    if(disconnected){node("div",root,"Нет связи с сервером. Последние полученные данные за "+current.date+".").id="offline";}
     if(d.status==="pending")node("p",root,"Расписание ещё не загружено");
     if(d.status==="partial")node("p",root,"Часть дат не покрыта последней загрузкой");
     if(d.rows.length){
@@ -52,7 +66,7 @@ function poll(){
     request("GET","/api/displays/"+encodeURIComponent(slug)+"/snapshot",function(ok,xhr){
         var next;
         if(ok){try{next=JSON.parse(xhr.responseText);}catch(e){ok=false;}}
-        if(xhr.status===404){next={enabled:false,version:"missing"};ok=true;}
+        if(xhr.status===404||xhr.status===403||xhr.status===401){next={enabled:false,version:"missing"};ok=true;}
         if(ok&&next&&typeof next.version==="string"){
             var changed=current.version!==next.version, wasOffline=disconnected;
             var reset=!current.enabled||!next.enabled||current.date!==next.date||(current.enabled&&next.enabled&&current.style.rows!==next.style.rows);
@@ -65,5 +79,10 @@ function poll(){
         setTimeout(poll,15000);
     });
 }
-remember(current);render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);poll();
+if(current.unavailable===true){
+    disconnected=true;
+    var cached=recover();
+    if(cached)current=cached;
+}else remember(current);
+render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);poll();
 }());

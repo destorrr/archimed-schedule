@@ -98,3 +98,56 @@ def test_fullhd_4k(browser_page):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
     assert not errors
+
+
+def test_cached_start_and_disable(browser_page):
+    from playwright.sync_api import expect
+    page,errors=browser_page
+    state={"initial":payload(),"api":payload(),"down":False}
+    key="archimed-schedule:v1:demo"
+    def route(r):
+        path=r.request.url.split("http://demo.test",1)[1]
+        if path=="/display/demo":
+            html='<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(state["initial"],ensure_ascii=False)+'</script><script src="/static/tv.js"></script>'
+            r.fulfill(body=html,content_type="text/html; charset=utf-8")
+        elif path=="/static/tv.js":
+            r.fulfill(body=(ROOT/"app/static/tv.js").read_text(),content_type="application/javascript")
+        elif path.endswith("/snapshot"):
+            if state["down"]: r.fulfill(status=503,json={"detail":"unavailable"})
+            else: r.fulfill(json=state["api"])
+        else: r.fulfill(status=204)
+    page.route("http://demo.test/**",route)
+    page.clock.install()
+    page.goto("http://demo.test/display/demo")
+    expect(page.locator("tbody tr")).to_have_count(9)
+    assert page.evaluate("(key)=>localStorage.getItem(key)!==null",key)
+    state["initial"]={"enabled":False,"unavailable":True,"version":"unavailable"}
+    state["down"]=True
+    page.reload()
+    expect(page.locator("#offline")).to_be_visible()
+    expect(page.locator("tbody tr")).to_have_count(9)
+    state["down"]=False
+    state["api"]={"enabled":False,"version":"disabled"}
+    page.clock.run_for(16000)
+    expect(page.get_by_text("Информационное табло временно недоступно")).to_be_visible()
+    assert page.evaluate("(key)=>localStorage.getItem(key)===null",key)
+    state["down"]=True
+    page.reload()
+    expect(page.get_by_text("Нет связи с сервером. Сохранённое расписание отсутствует.")).to_be_visible()
+    expect(page.locator("tbody tr")).to_have_count(0)
+    assert not errors
+
+def test_invalid_cache(browser_page):
+    from playwright.sync_api import expect
+    page,errors=browser_page
+    page.add_init_script("localStorage.setItem('archimed-schedule:v1:demo','broken-json')")
+    def route(r):
+        if r.request.url.endswith("/display/demo"):
+            r.fulfill(body='<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">{"enabled":false,"unavailable":true,"version":"unavailable"}</script><script src="/static/tv.js"></script>',content_type="text/html; charset=utf-8")
+        elif r.request.url.endswith("/static/tv.js"):
+            r.fulfill(body=(ROOT/"app/static/tv.js").read_text(),content_type="application/javascript")
+        else: r.fulfill(status=503)
+    page.route("http://demo.test/**",route)
+    page.goto("http://demo.test/display/demo")
+    expect(page.get_by_text("Нет связи с сервером. Сохранённое расписание отсутствует.")).to_be_visible()
+    assert not errors
