@@ -355,3 +355,20 @@ def test_redesigned_navigation_role_scope(state):
     assert c.get("/admin/users").status_code==200
     assert c.get("/admin/screens").status_code==200
     assert c.get("/admin/templates").status_code==200
+
+
+def test_screen_and_template_sections_scope(state):
+    from app.models import Display
+    c,(a,b)=state
+    with Session(c.app.state.engine) as db:
+        db.add_all([Display(organization_id=a,name="DEMO own board",slug="own-board",enabled=False,style={},filters={}),Display(organization_id=b,name="DEMO foreign board",slug="foreign-board",enabled=False,style={},filters={})])
+        db.commit()
+    token=login(c,"demo-resp")
+    response=c.get("/admin/screens")
+    assert "DEMO own board" in response.text and "DEMO foreign board" not in response.text
+    assert c.get(f"/admin/organizations/{b}/templates").status_code==403
+    assert c.get(f"/admin/organizations/{a}/templates").status_code==200
+    c.post("/admin/logout",data={"csrf":token},follow_redirects=False)
+    login(c,"demo-admin")
+    response=c.get("/admin/screens")
+    assert "DEMO own board" in response.text and "DEMO foreign board" in response.text

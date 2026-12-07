@@ -1,9 +1,30 @@
-{% extends "admin_base.html" %}{% set section="screens" %}{% block title %}Экраны{% endblock %}{% block head %}{% endblock %}{% block content %}
-<h1>Экраны — {{ org.name }}</h1>
-<p>Сигнал страницы за последние 45 секунд, не подтверждение работы физического телевизора. Публичный сигнал может отправить любой клиент с доступом к ссылке.</p>
-<ul>{% for d in displays %}<li><a href="/admin/displays/{{ d.id }}">{{ d.name }}</a> · {{ 'Включён' if d.enabled else 'Отключён' }} · {{ 'Получен недавний сигнал' if d.id in active_ids else 'Нет недавнего сигнала' }} · <a href="/display/{{ d.slug }}">Ссылка ТВ</a></li>{% endfor %}</ul>
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" required maxlength="200"></label><label>Ссылка (латиница, цифры, дефис) <input class="form-control" name="slug" required maxlength="100"></label><button class="btn btn-primary">Создать экран</button></form>
-<h2 id="templates">Шаблоны оформления</h2>{% from 'style_fields.html' import fields %}{% from 'theme_picker.html' import picker %}
-{% for t in templates %}<form method="post" action="/admin/templates/{{ t.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" value="{{ t.name }}" required></label>{{ picker(themes,theme_labels) }}{{ fields(t.style,style_labels,defaults=style_defaults) }}<button class="btn btn-primary">Сохранить шаблон</button></form>{% endfor %}
-<form method="post" action="/admin/organizations/{{ org.id }}/templates/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" required></label>{{ picker(themes,theme_labels) }}{{ fields(style_defaults,style_labels) }}<button class="btn btn-primary">Создать шаблон</button></form>
-<a href="/admin/organizations/{{ org.id }}">Назад</a>{% endblock %}{% block scripts %}<script src="/static/theme_picker.js" defer></script>{% endblock %}
+{% extends "admin_base.html" %}{% set section="screens" %}{% block title %}Экраны{% endblock %}
+{% block content %}{% from 'admin_dialogs.html' import open_dialog,modal,csrf_field,actions %}
+{% macro screen_actions(d) %}<a class="btn btn-outline-primary btn-sm" href="/admin/displays/{{ d.id }}">Настроить</a><a class="btn btn-outline-secondary btn-sm" href="/display/{{ d.slug }}" target="_blank" rel="noopener">Ссылка ТВ</a>{{ open_dialog('copy-'~d.id,'Копировать') }}{{ open_dialog('toggle-'~d.id,'Отключить' if d.enabled else 'Включить') }}{% endmacro %}
+{% macro signal(d) %}{{ 'Получен недавний сигнал' if d.id in active_ids else 'Нет недавнего сигнала' }}{% endmacro %}
+<div class="page-heading"><div><h1>Экраны{% if org %} — {{ org.name }}{% endif %}</h1><p class="text-secondary">Управление информационными табло</p></div>{{ open_dialog('screen-create','+ Создать экран',true) }}</div>
+<section class="panel" id="screens-list">
+<div class="screen-toolbar"><label>Поиск<input class="form-control" type="search" id="screen-search" placeholder="Название или ссылка"></label>
+{% if not org %}<label>Организация<select class="form-select" id="screen-org"><option value="">Все организации</option>{% for o in orgs %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select></label>{% endif %}
+<div class="view-switch"><button type="button" class="btn btn-primary btn-sm" data-screen-view="table" aria-pressed="true">Таблица</button><button type="button" class="btn btn-outline-secondary btn-sm" data-screen-view="cards" aria-pressed="false">Карточки</button></div>
+<span id="screen-count" aria-live="polite"></span></div>
+<div class="table-responsive" id="screen-table"><table class="table align-middle"><thead><tr><th>Название / ссылка</th>{% if not org %}<th>Организация</th>{% endif %}<th>Показ</th><th>Сигнал страницы</th><th>Действия</th></tr></thead><tbody>
+{% for d in displays %}<tr data-screen-row data-org="{{ d.organization_id }}" data-search="{{ d.name }} {{ d.slug }} {{ org_names[d.organization_id] }}"><td><strong>{{ d.name }}</strong><small class="d-block text-secondary">/display/{{ d.slug }}</small></td>{% if not org %}<td>{{ org_names[d.organization_id] }}</td>{% endif %}<td><span class="state-label {{ 'state-active' if d.enabled else '' }}">{{ 'Включён' if d.enabled else 'Отключён' }}</span></td><td>{{ signal(d) }}</td><td class="table-actions">{{ screen_actions(d) }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="screen-cards" id="screen-cards" hidden>{% for d in displays %}{% set s=styles[d.id] %}
+<article class="screen-card" data-screen-row data-org="{{ d.organization_id }}" data-search="{{ d.name }} {{ d.slug }} {{ org_names[d.organization_id] }}">
+<a href="/admin/displays/{{ d.id }}/preview" class="screen-mini" aria-label="Предпросмотр {{ d.name }}" style="background:{{ s.background }};color:{{ s.foreground }}">
+<div class="mini-header" style="background:{{ s.header_color }}">{{ s.heading }}</div>
+<div class="mini-columns" aria-hidden="true"><span>Кабинет</span><span>Врач</span><span>Время</span></div>
+{% for i in range(4) %}<div class="mini-columns" style="background:{{ s.stripe_color if loop.index0%2==0 else s.background }}" aria-hidden="true"><span>—</span><span class="mini-line"></span><span class="mini-line"></span></div>{% endfor %}
+<div class="mini-footer" style="background:{{ s.header_color }}"></div></a>
+<div class="screen-card-body"><strong>{{ d.name }}</strong><small class="d-block text-secondary">{{ org_names[d.organization_id] }} · /display/{{ d.slug }}</small><span class="state-label {{ 'state-active' if d.enabled else '' }}">{{ 'Включён' if d.enabled else 'Отключён' }}</span><small class="d-block">{{ signal(d) }}</small><div class="mt-2">{{ screen_actions(d) }}</div></div></article>{% endfor %}</div>
+<p id="screen-empty" {% if displays %}hidden{% endif %}>Нет подходящих экранов.</p>
+<p class="text-secondary small mt-3 mb-0">Сигнал страницы за последние 45 секунд, не подтверждение работы физического телевизора. Публичный сигнал может отправить любой клиент с доступом к ссылке. Миниатюры схематично показывают сохранённое оформление.</p></section>
+{% call modal('screen-create','Создать экран') %}<form method="post" {% if org %}action="/admin/organizations/{{ org.id }}/displays"{% else %}data-create-screen{% endif %}>{{ csrf_field(csrf) }}
+{% if not org %}<label>Организация<select class="form-select" name="target_org" required><option value="">Выберите организацию</option>{% for o in orgs if o.active %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select></label>{% endif %}
+<label>Название<input class="form-control" name="name" required maxlength="200"></label><label>Ссылка (латиница, цифры, дефис)<input class="form-control" name="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>{{ actions('Создать экран') }}</form>{% endcall %}
+{% for d in displays %}
+{% call modal('copy-'~d.id,'Копировать экран') %}<p>{{ d.name }}</p><form method="post" action="/admin/displays/{{ d.id }}/copy">{{ csrf_field(csrf) }}<label>Новая ссылка<input class="form-control" name="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>{{ actions('Копировать') }}</form>{% endcall %}
+{% call modal('toggle-'~d.id,('Отключить' if d.enabled else 'Включить')~' экран') %}<p>{{ d.name }}</p><form method="post" action="/admin/displays/{{ d.id }}/toggle">{{ csrf_field(csrf) }}{{ actions('Отключить' if d.enabled else 'Включить') }}</form>{% endcall %}
+{% endfor %}{% endblock %}
+{% block scripts %}<script src="/static/admin_tables.js" defer></script><script src="/static/screens_list.js" defer></script>{% endblock %}

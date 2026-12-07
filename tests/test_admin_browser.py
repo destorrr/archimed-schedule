@@ -131,3 +131,44 @@ def test_management_tables_and_dialogs():
         expect(page.locator("#user-password-2")).to_be_visible()
         assert not errors
         browser.close()
+
+
+def test_screen_list_switch_and_filter():
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    from playwright.sync_api import sync_playwright, expect
+    env=Environment(loader=FileSystemLoader(ROOT/"app/templates"),autoescape=select_autoescape())
+    orgs=[SimpleNamespace(id=1,name="DEMO A",active=True),SimpleNamespace(id=2,name="DEMO B",active=True)]
+    displays=[SimpleNamespace(id=1,name="DEMO East",slug="east",organization_id=1,enabled=True),SimpleNamespace(id=2,name="DEMO West",slug="west",organization_id=2,enabled=False)]
+    style=dict(background="#ffffff",foreground="#172033",header_color="#164b63",stripe_color="#edf3f7",heading="DEMO Расписание")
+    html=env.get_template("displays.html").render(user=SimpleNamespace(role="admin",login="demo-admin"),csrf="synthetic",org=None,orgs=orgs,org_names={1:"DEMO A",2:"DEMO B"},displays=displays,styles={1:style,2:style},active_ids={1})
+    vendor=Path(os.environ["ADMIN_VENDOR_DIR"])
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        page=browser.new_page(viewport={"width":1440,"height":900})
+        calls=[]
+        def route(r):
+            path=r.request.url.split("http://demo.test",1)[1]
+            calls.append(path)
+            if path=="/admin/screens": r.fulfill(body=html,content_type="text/html; charset=utf-8")
+            elif path in ("/static/base.css","/static/admin_tables.js","/static/screens_list.js"):
+                r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_bytes(),content_type="text/css" if path.endswith(".css") else "application/javascript")
+            elif path.startswith("/static/vendor/"):
+                name=path.rsplit("/",1)[1]
+                r.fulfill(body=(vendor/name).read_bytes(),content_type="text/css" if name.endswith(".css") else "font/woff2")
+            else: r.fulfill(status=404)
+        page.route("http://demo.test/**",route)
+        page.goto("http://demo.test/admin/screens")
+        expect(page.locator("#screen-table tr[data-screen-row]:visible")).to_have_count(2)
+        page.locator("#screen-org").select_option("2")
+        expect(page.locator("#screen-table tr[data-screen-row]:visible")).to_have_count(1)
+        page.get_by_role("button",name="Карточки").click()
+        expect(page.locator(".screen-card:visible")).to_have_count(1)
+        expect(page.locator(".screen-card:visible")).to_contain_text("DEMO West")
+        page.locator("#screen-search").fill("east")
+        expect(page.locator(".screen-card:visible")).to_have_count(0)
+        page.locator("#screen-org").select_option("")
+        expect(page.locator(".screen-card:visible")).to_have_count(1)
+        page.locator(".screen-card:visible [data-dialog='copy-1']").click()
+        expect(page.locator("#copy-1")).to_be_visible()
+        assert not [path for path in calls if path.startswith("/api/")]
+        browser.close()

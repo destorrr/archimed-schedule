@@ -145,19 +145,6 @@ def users_page(request: Request):
         db.commit()
         return response
 
-@router.get("/screens")
-def screens_index(request: Request):
-    with Session(request.app.state.engine) as db:
-        user,s=current_user(db,request)
-        if user.role!="admin":
-            dest=user.organization_id
-            db.commit()
-            return redirect(f"/admin/organizations/{dest}/displays")
-        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
-        response=page(request,"screens_index.html",user=user,csrf=s.csrf,orgs=orgs,section="screens")
-        db.commit()
-        return response
-
 @router.get("/templates")
 def templates_index(request: Request):
     with Session(request.app.state.engine) as db:
@@ -165,7 +152,7 @@ def templates_index(request: Request):
         if user.role!="admin":
             dest=user.organization_id
             db.commit()
-            return redirect(f"/admin/organizations/{dest}/displays#templates")
+            return redirect(f"/admin/organizations/{dest}/templates")
         orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
         response=page(request,"screens_index.html",user=user,csrf=s.csrf,orgs=orgs,section="templates")
         db.commit()
