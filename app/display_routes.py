@@ -61,6 +61,8 @@ def api_snapshot(request:Request,slug:str):
 def heartbeat(request:Request,slug:str):
     with Session(request.app.state.engine) as db:
         d=lookup(db,slug)
+        if not d.enabled or not db.get(Organization,d.organization_id).active:
+            return Response(status_code=204,headers=HEADERS)
         moment=datetime.now(timezone.utc)
         stmt=insert(DisplayHeartbeat).values(display_id=d.id,last_seen=moment)
         db.execute(stmt.on_conflict_do_update(index_elements=["display_id"],set_={"last_seen":moment},

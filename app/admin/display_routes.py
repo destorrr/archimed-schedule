@@ -79,7 +79,7 @@ def listing(request:Request,org_id:int):
         displays=db.scalars(select(Display).where(Display.organization_id==org_id).order_by(Display.name)).all()
         templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id)).all()
         from datetime import datetime,timezone,timedelta
-        active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(DisplayHeartbeat.display_id.in_([d.id for d in displays]),DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
+        active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(DisplayHeartbeat.display_id.in_([d.id for d in displays if d.enabled and org.active]),DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
         response=page(request,"displays.html",org=org,displays=displays,templates=templates,active_ids=active_ids,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS)
         db.commit()
         return response
