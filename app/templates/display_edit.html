@@ -1,0 +1,15 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Настройки экрана</title><link rel="stylesheet" href="/static/base.css"></head><body><main>
+<h1>{{ d.name }}</h1><p>{{ 'Включён' if d.enabled else 'Отключён' }}</p>
+<p><a href="/display/{{ d.slug }}">Ссылка ТВ</a> · <a href="/admin/displays/{{ d.id }}/preview">Предпросмотр оформления</a></p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" value="{{ d.name }}" required></label><label>Ссылка <input name="slug" value="{{ d.slug }}" required></label>
+<label>Шаблон <select name="template_id"><option value="">Без шаблона</option>{% for t in templates %}<option value="{{ t.id }}" {% if d.template_id==t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
+<h2>Доступные корпуса</h2><ul>{% for b in buildings %}<li>{{ b.source_id }} — {{ b.name }}</li>{% endfor %}</ul>
+<h2>Доступные кабинеты</h2><ul>{% for r in rooms %}<li>{{ r.source_id }} — {{ r.number }} (корпус {{ r.building_id }})</li>{% endfor %}</ul>
+<h2>Доступные врачи</h2><ul>{% for doctor in doctors %}<li>{{ doctor.source_id }} — {{ doctor.fullname }}</li>{% endfor %}</ul>
+<label>Фильтры (JSON) <textarea name="filters_json" rows="12" cols="60" required>{{ filters|tojson }}</textarea></label>
+<p>mode: today/week/next7; sort: room/name/specialty/manual; selection: auto/manual. buildings, rooms, doctors, order — списки ID; days — 0 (понедельник) до 6. В авто-режиме doctors — исключения, в ручном — включения. Пустой rooms означает все кабинеты выбранных корпусов; пустой buildings — ни одного корпуса.</p>
+<label>Переопределения оформления (JSON) <textarea name="style_json" rows="8" cols="60">{{ style|tojson }}</textarea></label>
+<button>Сохранить</button></form>
+<form method="post" action="/admin/displays/{{ d.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Отключить' if d.enabled else 'Включить' }}</button></form>
+<form method="post" action="/admin/displays/{{ d.id }}/copy"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новая ссылка <input name="slug" required></label><button>Копировать экран</button></form>
+<a href="/admin/organizations/{{ d.organization_id }}/displays">Назад</a></main></body></html>

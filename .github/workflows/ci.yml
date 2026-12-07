@@ -35,14 +35,14 @@ jobs:
           curl --fail --silent http://127.0.0.1:8000/ | grep -q DEMO
           docker compose exec -T schedule-app alembic check
           docker compose exec -T schedule-app alembic upgrade head
-          docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0004_directories
+          docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0005_displays
           test "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q schedule-sync)")" = true
       - name: Authentication and synchronization integration tests
         run: |
           docker compose stop schedule-sync
           docker compose exec -T -u root schedule-app pip install pytest httpx
           docker compose cp tests schedule-app:/tmp/tests
-          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py
+          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py /tmp/tests/test_displays_db.py
       - name: Diagnostics
         if: failure()
         run: docker compose ps && docker compose logs --tail=100

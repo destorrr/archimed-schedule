@@ -1,0 +1,5 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Расписание врачей</title></head><body style="margin:0;padding:2vw;background:{{ style.background }};color:{{ style.foreground }};font:{{ style.font_size }}px Arial,sans-serif">
+{% if not enabled %}<h1>Информационное табло временно недоступно</h1>{% else %}
+{% if preview %}<small>Предпросмотр оформления</small>{% endif %}
+<h1>{{ style.heading }}</h1><p>DEMO · отображение смен будет добавлено на этапе 6.</p><div style="background:{{ style.accent }};padding:1em">{{ style.empty_message }}</div><p>{{ style.empty_detail }}</p><footer>{{ style.footer }}</footer>{% endif %}
+</body></html>
