@@ -1,4 +1,5 @@
 """Server-side sessions and password authentication."""
+from ipaddress import ip_address, ip_network
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -45,16 +46,24 @@ def verify_password(encoded, value):
         return False
 
 def secure_request(request):
-    # Explicit peer addresses, with loopback-only host publishing in DEMO.
-    return request.url.scheme == "https" or (
-        request.app.state.settings.demo_http
-        and request.client is not None
-        and request.client.host in request.app.state.settings.demo_http_allowed_ips
-    )
+    settings = request.app.state.settings
+    if request.url.scheme == "https":
+        return True
+    if request.url.scheme != "http" or request.client is None:
+        return False
+    if settings.demo_http:
+        return request.client.host in settings.demo_http_allowed_ips
+    if settings.mode == "PRODUCTION" and settings.production_http:
+        try:
+            peer = ip_address(request.client.host)
+        except ValueError:
+            return False
+        return any(peer in ip_network(network) for network in settings.production_http_allowed_networks)
+    return False
 
 def require_transport(request):
     if not secure_request(request):
-        raise HTTPException(403, "Для администрирования требуется HTTPS")
+        raise HTTPException(403, "Для администрирования требуется HTTPS или разрешённая HTTP-сеть")
 
 def issue_session(db, response, request, user_id=None):
     raw = secrets.token_urlsafe(32)

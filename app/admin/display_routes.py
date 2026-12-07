@@ -188,6 +188,7 @@ def new_preview(request:Request,org_id:int):
         initial={"enabled":True,"version":"draft","date":today.isoformat(),"style":Style().model_dump(),
                  "data":snapshot(db,draft,today),"logo_url":None}
         response=page(request,"tv.html",initial=initial,slug="draft",preview=True,embedded=True)
+        response.headers["X-Frame-Options"]="SAMEORIGIN"
         db.commit()
         return response
 
@@ -351,6 +352,8 @@ def preview(request:Request,display_id:int,embedded:bool=False):
                  "style":style,"data":snapshot(db,d,today),
                  "logo_url":f"/admin/displays/{d.id}/logo" if d.logo else None}
         response=page(request,"tv.html",initial=initial,slug=d.slug,preview=True,embedded=embedded,display_id=d.id)
+        if embedded:
+            response.headers["X-Frame-Options"]="SAMEORIGIN"
         db.commit()
         return response
 
