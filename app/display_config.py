@@ -3,9 +3,20 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 
+THEMES = {
+    "classic": {"header_color":"#164b63","background":"#ffffff","foreground":"#172033","stripe_color":"#edf3f7","accent":"#dbeaf3","accent_heading":"#21698c","font_size":28,"rows":9},
+    "dark": {"header_color":"#1e3c50","background":"#142330","foreground":"#ffffff","stripe_color":"#203442","accent":"#28495b","accent_heading":"#91d1eb","font_size":28,"rows":9},
+    "medical": {"header_color":"#237966","background":"#ffffff","foreground":"#172033","stripe_color":"#e6f2ee","accent":"#d7ece5","accent_heading":"#479e86","font_size":28,"rows":9},
+    "large": {"header_color":"#17283b","background":"#ffffff","foreground":"#172033","stripe_color":"#eeeeee","accent":"#e0e5eb","accent_heading":"#475569","font_size":38,"rows":6},
+}
+THEME_LABELS = {"classic":"Классический","dark":"Тёмный","medical":"Медицинский","large":"Крупный шрифт"}
+
 class Style(BaseModel):
     model_config=ConfigDict(extra="forbid")
     heading: str=Field(default="Расписание врачей",max_length=200)
+    header_color: str="#164b63"
+    stripe_color: str="#edf3f7"
+    accent_heading: str="#21698c"
     background: str="#ffffff"
     foreground: str="#172033"
     accent: str="#dbeafe"
@@ -19,7 +30,7 @@ class Style(BaseModel):
     empty_message: str=Field(default="На выбранный период приём не запланирован",max_length=300)
     empty_detail: str=Field(default="За дополнительной информацией обратитесь в регистратуру",max_length=300)
 
-    @field_validator("background","foreground","accent")
+    @field_validator("background","foreground","accent","header_color","stripe_color","accent_heading")
     @classmethod
     def color(cls,v):
         if not re.fullmatch(r"#[0-9a-fA-F]{6}",v):

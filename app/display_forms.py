@@ -4,7 +4,8 @@ from app.display_config import Style, Filters
 
 STYLE_LABELS = {
     "heading":"Заголовок", "background":"Цвет фона", "foreground":"Цвет текста",
-    "accent":"Цвет выделения", "rows":"Строк на странице", "seconds":"Секунд на страницу",
+    "accent":"Цвет выделения текущего дня", "header_color":"Цвет шапки и нижней панели",
+    "stripe_color":"Цвет чередующихся строк", "accent_heading":"Цвет заголовка текущего дня", "rows":"Строк на странице", "seconds":"Секунд на страницу",
     "font_size":"Размер шрифта", "highlight_today":"Выделять сегодня",
     "show_clock":"Показывать часы", "show_updated":"Показывать время обновления",
     "footer":"Нижняя строка", "empty_message":"Сообщение при пустом расписании",
