@@ -8,7 +8,7 @@ def sources(settings,simulate_failure=False):
         return DemoSource(simulate_failure),DemoDirectories()
     if not settings.production_approved or simulate_failure:
         raise ValueError("Режим PRODUCTION не разрешён или запрошена имитация")
-    config=MisConnection.from_env()
+    config=MisConnection.from_env(tls_mode=settings.mis_tls_mode)
     verify_driver()
     return ArchimedSource(config.connect),ArchimedDirectories(config.connect)
 

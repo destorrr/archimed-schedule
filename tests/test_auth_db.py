@@ -167,6 +167,7 @@ def test_admin_local_assets_and_status(state):
     response=c.get("/admin/sync",headers={"HX-Request":"true"})
     assert response.status_code==200
     assert 'id="sync-status"' in response.text
+    assert 'id="mis-tls-mode"' in response.text and "шифрование сеанса не запрашивается" in response.text
     assert 'hx-select="#sync-status"' in response.text
     assert '/static/vendor/bootstrap.min.css' in response.text
     assert '/static/vendor/htmx.min.js' in response.text

@@ -14,6 +14,7 @@ from app.config import Settings
 from app.retention import cleanup
 from app.db import build_engine, enforce_mode
 from integration.archimed.runtime import sources
+from integration.archimed.connection import MisConnectionError, warn_tls_mode
 from app.models import MisSchedule, SyncRun, SyncState, SystemSetting, MisDoctor, MisRoom, MisBuilding
 from integration.archimed.directories import DemoDirectories, sync_directories, due
 from integration.archimed.source import DemoSource, clinic_today, validate, window
@@ -58,7 +59,9 @@ def run_once(engine, source, today=None, trigger="scheduled"):
         except Exception as exc:
             db.rollback()
             # No exception text or source data in logs/journal.
-            code = "invalid_snapshot" if isinstance(exc, ValueError) else "sync_failed"
+            code = exc.code if isinstance(exc,MisConnectionError) else ("invalid_snapshot" if isinstance(exc, ValueError) else "sync_failed")
+            if isinstance(exc,MisConnectionError):
+                log.warning("%s",exc)
             log.warning("Синхронизация завершена: status=error code=%s duration_ms=%d", code, int((utcnow()-started).total_seconds()*1000))
             try:
                 db.add(SyncRun(started_at=started, finished_at=utcnow(), status="error",
@@ -84,6 +87,7 @@ def main():
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings=Settings.from_env()
+    warn_tls_mode(settings.mis_tls_mode,demo=settings.mode=="DEMO")
     schedule_source,directory_source=sources(settings,args.simulate_failure)
     engine = build_engine(settings)
     stop = threading.Event()

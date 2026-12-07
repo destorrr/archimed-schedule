@@ -4,11 +4,13 @@ from ipaddress import ip_address, ip_network
 from dataclasses import dataclass, field
 
 from sqlalchemy.engine import URL
+from integration.archimed.connection import tls_mode_from_env, validate_tls_mode
 
 
 @dataclass(frozen=True)
 class Settings:
     mode: str = "DEMO"
+    mis_tls_mode: str = "off"
     db_host: str = "schedule-db"
     db_port: int = 5432
     db_name: str = "schedule"
@@ -23,6 +25,7 @@ class Settings:
     db_password: str = field(default="", repr=False)
 
     def __post_init__(self):
+        validate_tls_mode(self.mis_tls_mode)
         if self.mode not in ("DEMO","PRODUCTION"):
             raise ValueError("Допустимы DEMO и PRODUCTION")
         if self.mode=="PRODUCTION" and (not self.production_approved or self.demo_http or self.db_name!="schedule_production"):
@@ -65,6 +68,7 @@ class Settings:
     @classmethod
     def from_env(cls):
         return cls(
+            mis_tls_mode=tls_mode_from_env(),
             production_approved=os.getenv("MIS_PRODUCTION_APPROVED","false")=="true",
             demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
             demo_http_allowed_ips=tuple(x.strip() for x in os.getenv("DEMO_HTTP_ALLOWED_IPS", "127.0.0.1,::1").split(",") if x.strip()),

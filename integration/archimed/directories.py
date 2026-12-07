@@ -92,6 +92,8 @@ def replace_directory(db, model, rows, keys):
             set_={k:v for k,v in row.items() if k not in keys}))
 
 def sync_directories(engine, source, trigger="scheduled"):
+    import logging
+    from integration.archimed.connection import MisConnectionError
     started = datetime.now(timezone.utc)
     with Session(engine) as db:
         try:
@@ -109,10 +111,13 @@ def sync_directories(engine, source, trigger="scheduled"):
             db.add(SyncRun(started_at=started,finished_at=finished,status="success",trigger="dir_"+trigger,row_count=values["row_count"]))
             db.commit()
             return "success"
-        except Exception:
+        except Exception as exc:
             db.rollback()
+            code=exc.code if isinstance(exc,MisConnectionError) else "directory_failed"
+            if isinstance(exc,MisConnectionError):
+                logging.getLogger(__name__).warning("%s",exc)
             try:
-                db.add(SyncRun(started_at=started,finished_at=datetime.now(timezone.utc),status="error",trigger="dir_"+trigger,error_code="directory_failed"))
+                db.add(SyncRun(started_at=started,finished_at=datetime.now(timezone.utc),status="error",trigger="dir_"+trigger,error_code=code))
                 db.commit()
             except Exception:
                 db.rollback()

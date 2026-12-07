@@ -341,7 +341,8 @@ def sync_status(request: Request):
         state = db.get(SyncState, "schedule")
         runs = db.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all() if user.role == "admin" else []
         from app.retention import settings, LABELS
-        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS, mode=request.app.state.settings.mode, sync_interval=(db.get(SystemSetting,"sync_interval_seconds").value if db.get(SystemSetting,"sync_interval_seconds") else "60"), mis_check=db.get(SystemSetting,"mis_preflight_status") if user.role=="admin" else None)
+        from integration.archimed.connection import CONNECTION_ERRORS
+        response = page(request, "sync.html", mis_tls_mode=request.app.state.settings.mis_tls_mode, mis_connection_errors=CONNECTION_ERRORS, user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS, mode=request.app.state.settings.mode, sync_interval=(db.get(SystemSetting,"sync_interval_seconds").value if db.get(SystemSetting,"sync_interval_seconds") else "60"), mis_check=db.get(SystemSetting,"mis_preflight_status") if user.role=="admin" else None)
         db.commit()
         return response
 
@@ -402,7 +403,7 @@ def update_retention(request: Request, csrf: str = Form(), sync: int = Form(), e
 
 @router.post("/sync/check-mis")
 def check_mis(request:Request,csrf:str=Form()):
-    from integration.archimed.connection import MisConnection
+    from integration.archimed.connection import MisConnection, MisConnectionError
     from integration.archimed.preflight import check
     from app.models import SystemSetting
     from sqlalchemy.dialects.postgresql import insert
@@ -415,8 +416,10 @@ def check_mis(request:Request,csrf:str=Form()):
         audit(db,actor,"mis.check",None)
         db.commit()
     try:
-        check(MisConnection.from_env().connect)
+        check(MisConnection.from_env(tls_mode=request.app.state.settings.mis_tls_mode).connect)
         result="Успешно"
+    except MisConnectionError as exc:
+        result=str(exc)
     except Exception:
         result="Ошибка подключения или чтения"
     value=now().isoformat()+" · "+result
