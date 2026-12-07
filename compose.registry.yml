@@ -1,0 +1,23 @@
+# Requires Docker Compose >= 2.24.4 (!reset).
+# Published images are DEMO only; never use this overlay for production.
+services:
+  schedule-app:
+    image: ${REGISTRY_IMAGE:?Set REGISTRY_IMAGE to a published DEMO revision or digest}
+    build: !reset null
+    environment:
+      APP_MODE: DEMO
+      MIS_PRODUCTION_APPROVED: "false"
+      MIS_PREFLIGHT_ENABLED: "false"
+      MIS_SERVER: ""
+      MIS_LOGIN: ""
+      MIS_PASSWORD: ""
+  schedule-sync:
+    image: ${REGISTRY_IMAGE:?Set REGISTRY_IMAGE to a published DEMO revision or digest}
+    build: !reset null
+    environment:
+      APP_MODE: DEMO
+      MIS_PRODUCTION_APPROVED: "false"
+      MIS_PREFLIGHT_ENABLED: "false"
+      MIS_SERVER: ""
+      MIS_LOGIN: ""
+      MIS_PASSWORD: ""

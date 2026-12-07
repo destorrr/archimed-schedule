@@ -40,6 +40,12 @@ jobs:
           docker compose exec -T schedule-app alembic upgrade head
           docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0007_heartbeat
           test "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q schedule-sync)")" = true
+      - name: Verify registry overlay without pulling unpublished images
+        run: |
+          export REGISTRY_IMAGE=archimed-schedule:local
+          docker compose -f docker-compose.yml -f compose.registry.yml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert all("build" not in s[k] and s[k]["image"]=="archimed-schedule:local" and s[k]["environment"]["APP_MODE"]=="DEMO" for k in ("schedule-app","schedule-sync"))'
+          docker compose -f docker-compose.yml -f compose.registry.yml up -d --no-build --pull never --wait --wait-timeout 180
+          curl --fail --silent http://127.0.0.1:8000/health/ready
       - name: Authentication and synchronization integration tests
         run: |
           docker compose stop schedule-sync
