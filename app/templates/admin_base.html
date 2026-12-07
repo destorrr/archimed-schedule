@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Управление{% endblock %} · Электронное расписание врачей</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap.min.css"><link rel="stylesheet" href="/static/base.css">
+{% block head %}{% endblock %}</head>
+<body class="admin-page admin-shell">
+<aside class="admin-sidebar">
+<a class="brand" href="/admin"><span class="brand-icon" aria-hidden="true">+</span><span>Расписание<br>врачей</span></a>
+<nav aria-label="Основное меню">
+{% set current=section|default('home') %}
+{% macro link(key,url,label,symbol) %}<a href="{{ url }}" class="side-link{% if current==key %} active{% endif %}"{% if current==key %} aria-current="page"{% endif %}><span aria-hidden="true" class="side-icon">{{ symbol }}</span>{{ label }}</a>{% endmacro %}
+{% if user.role=='admin' %}
+<p class="nav-caption">Управление</p>
+{{ link('home','/admin','Главная','⌂') }}
+{{ link('organizations','/admin/organizations','Организации','▦') }}
+{% else %}<p class="nav-caption">Моя организация</p>{% endif %}
+{{ link('screens','/admin/screens','Экраны','▣') }}
+{{ link('directories','/admin/directories','Справочники','☷') }}
+{{ link('templates','/admin/templates','Шаблоны','◈') }}
+<p class="nav-caption">Система</p>
+{{ link('sync','/admin/sync','Синхронизация','↻') }}
+{% if user.role=='admin' %}{{ link('users','/admin/users','Пользователи','♙') }}{{ link('settings','/admin/sync#settings','Настройки','⚙') }}{% endif %}
+</nav>
+<div class="account"><strong>{{ user.login|default('') }}</strong><small>{{ 'Администратор' if user.role=='admin' else 'Ответственный' }}</small><form action="/admin/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-outline-secondary btn-sm">Выйти</button></form></div>
+</aside>
+<main class="admin-workspace">{% block content %}{% endblock %}</main>
+{% block scripts %}{% endblock %}</body></html>

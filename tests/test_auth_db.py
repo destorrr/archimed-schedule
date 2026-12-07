@@ -331,3 +331,27 @@ def test_ip_limit_counts_failures_across_logins(state):
     for i in range(30):
         assert c.post("/admin/login",data={"login":f"unknown-{i}","password":"wrong","csrf":token}).status_code==401
     assert c.post("/admin/login",data={"login":"demo-admin","password":"synthetic-test-password","csrf":token}).status_code==429
+
+
+def test_redesigned_navigation_role_scope(state):
+    c,(a,b)=state
+    token=login(c,"demo-resp")
+    response=c.get("/admin",follow_redirects=False)
+    assert response.status_code==303
+    assert response.headers["location"]==f"/admin/organizations/{a}/displays"
+    html=c.get("/admin").text
+    assert 'aria-label="Основное меню"' in html
+    assert 'href="/admin/users"' not in html
+    assert 'href="/admin/organizations"' not in html
+    assert c.get("/admin/users").status_code==403
+    assert c.get("/admin/organizations").status_code==403
+    assert c.get("/admin/screens",follow_redirects=False).headers["location"]==f"/admin/organizations/{a}/displays"
+    assert c.get(f"/admin/organizations/{b}/displays").status_code==403
+    c.post("/admin/logout",data={"csrf":token},follow_redirects=False)
+    login(c,"demo-admin")
+    html=c.get("/admin").text
+    assert "Обзор системы" in html and 'href="/admin/users"' in html
+    assert c.get("/admin/organizations").status_code==200
+    assert c.get("/admin/users").status_code==200
+    assert c.get("/admin/screens").status_code==200
+    assert c.get("/admin/templates").status_code==200

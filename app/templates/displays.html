@@ -1,9 +1,9 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Экраны</title><link rel="stylesheet" href="/static/vendor/bootstrap.min.css"><link rel="stylesheet" href="/static/base.css"></head><body class="admin-page"><main class="container shadow-sm rounded-3">
+{% extends "admin_base.html" %}{% set section="screens" %}{% block title %}Экраны{% endblock %}{% block head %}{% endblock %}{% block content %}
 <h1>Экраны — {{ org.name }}</h1>
 <p>Сигнал страницы за последние 45 секунд, не подтверждение работы физического телевизора. Публичный сигнал может отправить любой клиент с доступом к ссылке.</p>
 <ul>{% for d in displays %}<li><a href="/admin/displays/{{ d.id }}">{{ d.name }}</a> · {{ 'Включён' if d.enabled else 'Отключён' }} · {{ 'Получен недавний сигнал' if d.id in active_ids else 'Нет недавнего сигнала' }} · <a href="/display/{{ d.slug }}">Ссылка ТВ</a></li>{% endfor %}</ul>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" required maxlength="200"></label><label>Ссылка (латиница, цифры, дефис) <input class="form-control" name="slug" required maxlength="100"></label><button class="btn btn-primary">Создать экран</button></form>
-<h2>Шаблоны оформления</h2>{% from 'style_fields.html' import fields %}{% from 'theme_picker.html' import picker %}
+<h2 id="templates">Шаблоны оформления</h2>{% from 'style_fields.html' import fields %}{% from 'theme_picker.html' import picker %}
 {% for t in templates %}<form method="post" action="/admin/templates/{{ t.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" value="{{ t.name }}" required></label>{{ picker(themes,theme_labels) }}{{ fields(t.style,style_labels,defaults=style_defaults) }}<button class="btn btn-primary">Сохранить шаблон</button></form>{% endfor %}
 <form method="post" action="/admin/organizations/{{ org.id }}/templates/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" required></label>{{ picker(themes,theme_labels) }}{{ fields(style_defaults,style_labels) }}<button class="btn btn-primary">Создать шаблон</button></form>
-<a href="/admin/organizations/{{ org.id }}">Назад</a></main><script src="/static/theme_picker.js" defer></script></body></html>
+<a href="/admin/organizations/{{ org.id }}">Назад</a>{% endblock %}{% block scripts %}<script src="/static/theme_picker.js" defer></script>{% endblock %}
