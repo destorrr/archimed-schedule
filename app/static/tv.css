@@ -9,7 +9,7 @@ body>aside+#board{height:calc(100vh - 30px)}
 #board header{margin-bottom:.32em;min-height:2.9em}
 .board-title{display:flex;align-items:center;min-width:0;flex:1}
 h1{font-size:1.38em;line-height:1.12;margin:0;font-weight:700}
-.period{font-size:.72em;margin-top:.18em;color:#d4e7ef}
+.period{font-size:.72em;margin-top:.18em;opacity:.85}
 .clock{font-size:.95em;font-weight:600;white-space:nowrap;margin-left:.65em}
 .logo{max-width:12vw;max-height:6vh;margin-right:.65em;flex:none}
 .board-content{flex:1;min-height:0;margin-bottom:.32em}
@@ -24,7 +24,10 @@ small{display:block;font-size:.67em;line-height:1.15;opacity:.85}
 .room-number{display:block;font-size:1.15em}
 .time-cell{font-size:.83em;font-variant-numeric:tabular-nums}
 .daily .time-cell{font-size:1em}
-.interval{display:block;white-space:nowrap;line-height:1.2}
+.interval{display:block;white-space:nowrap;line-height:1.2;text-align:center}
+th:nth-child(n+3),.time-cell{text-align:center}
+.page-enter{animation:page-enter .25s ease-out}
+@keyframes page-enter{from{opacity:.55}to{opacity:1}}
 .today-head{background:#21698c;color:#fff}
 #board footer{position:relative;font-size:.69em;min-height:2.1em}
 .footer-message{flex:1;text-align:center;margin:0 .6em}
@@ -34,4 +37,4 @@ small{display:block;font-size:.67em;line-height:1.15;opacity:.85}
 @keyframes page-progress{from{width:0}to{width:100%}}
 #offline,.notice{font-size:.7em;margin:.2em 0;flex:none}
 #offline{color:#a16207}
-@media (prefers-reduced-motion:reduce){.page-progress div{animation:none}}
+@media (prefers-reduced-motion:reduce){.page-progress div,.page-enter{animation:none}}

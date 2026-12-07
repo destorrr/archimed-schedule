@@ -212,3 +212,24 @@ def test_weekly_variable_height_pages(browser_page):
             page.clock.run_for(3100)
         assert sorted(seen)==sorted(row["doctor"] for row in data["data"]["rows"])
     assert not errors
+
+
+def test_theme_alignment(browser_page):
+    page,errors=browser_page
+    data=payload()
+    data["style"].update(header_color="#1e3c50",background="#142330",foreground="#ffffff",stripe_color="#203442",accent="#28495b",accent_heading="#91d1eb")
+    data["data"]["days"]=[{"label":"07.12","today":True,"covered":True},{"label":"08.12","today":False,"covered":True}]
+    for row in data["data"]["rows"]:
+        row["cells"].append(["09:00–14:00"])
+    html='<meta charset="utf-8"><div id="board" data-preview="true" data-slug="demo"></div><script type="application/json" id="initial">'+json.dumps(data,ensure_ascii=False)+'</script>'
+    page.set_content(html)
+    page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
+    page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
+    assert page.locator("header").evaluate("(e)=>getComputedStyle(e).backgroundColor")=="rgb(30, 60, 80)"
+    for index in (3,4):
+        heading=page.locator(f"thead th:nth-child({index})").bounding_box()
+        cell=page.locator(f"tbody tr:first-child td:nth-child({index}) .interval").first.bounding_box()
+        assert abs(heading["x"]+heading["width"]/2-cell["x"]-cell["width"]/2)<1
+        assert page.locator(f"thead th:nth-child({index})").evaluate("(e)=>getComputedStyle(e).textAlign")=="center"
+        assert page.locator(f"tbody tr:first-child td:nth-child({index}) .interval").first.evaluate("(e)=>getComputedStyle(e).textAlign")=="center"
+    assert not errors

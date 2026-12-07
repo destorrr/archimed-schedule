@@ -29,12 +29,19 @@ function remember(value){
 function node(tag,parent,value){var e=document.createElement(tag);if(value!==undefined)e.textContent=value;parent.appendChild(e);return e;}
 function pad(n){return n<10?"0"+n:String(n);}
 function clinicClock(){var d=new Date(Date.now()+7*3600000);return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1)+"."+d.getUTCFullYear()+" "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}
+function contrast(hex){
+    var n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+    function linear(v){v=v/255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+    return 0.2126*linear(r)+0.7152*linear(g)+0.0722*linear(b)>0.179?"#172033":"#ffffff";
+}
 function render(){
     root.textContent="";clock=null;
     if(!current.enabled){root.style.background="#ffffff";root.style.color="#172033";root.style.fontSize="2.5vw";node("h1",root,"Информационное табло временно недоступно");if(current.unavailable)node("p",root,"Нет связи с сервером. Сохранённое расписание отсутствует.");return;}
     var s=current.style,d=current.data,i,j,header=node("header",root),daily=d.days.length===1;
     root.style.background=s.background;root.style.color=s.foreground;
     root.style.fontSize=(s.font_size/19.2)+"vw";
+    var headerColor=s.header_color||"#164b63";
+    header.style.background=headerColor;header.style.color=contrast(headerColor);
     var title=node("div",header);title.className="board-title";
     if(current.logo_url){var img=node("img",title);img.className="logo";img.src=current.logo_url;img.alt="Логотип";}
     var heading=node("div",title);node("h1",heading,s.heading);
@@ -45,6 +52,7 @@ function render(){
     if(d.status==="partial")node("p",root,"Часть дат не покрыта последней загрузкой").className="notice";
     var content=node("div",root);content.className="board-content";
     var footer=node("footer",root),updated=node("span",footer),message=node("span",footer,s.footer),counter=node("span",footer);
+    footer.style.background=headerColor;footer.style.color=contrast(headerColor);
     message.className="footer-message";counter.className="page-number";
     if(s.show_updated&&d.updated){var u=new Date(d.updated);var local=new Date(u.getTime()+7*3600000);updated.textContent="Обновлено: "+pad(local.getUTCDate())+"."+pad(local.getUTCMonth()+1)+" "+pad(local.getUTCHours())+":"+pad(local.getUTCMinutes());}
     if(!d.rows.length){if(d.status==="empty"){node("p",content,s.empty_message);node("p",content,s.empty_detail);}return;}
@@ -52,7 +60,7 @@ function render(){
     var head=node("tr",node("thead",table));node("th",head,"Кабинет");node("th",head,"Врач / специальность");
     for(j=0;j<d.days.length;j++){
         var day=d.days[j],th=node("th",head,daily?"Время приёма":day.label);
-        if(!daily&&s.highlight_today&&day.today)th.className="today-head";
+        if(!daily&&s.highlight_today&&day.today){th.className="today-head";th.style.background=s.accent_heading||"#21698c";th.style.color=contrast(s.accent_heading||"#21698c");}
     }
     var body=node("tbody",table);
     function makeRow(r){
@@ -61,7 +69,7 @@ function render(){
         cell=node("td",tr);node("strong",cell,r.doctor);node("small",cell,[r.specialty,r.degree].filter(Boolean).join(" · "));
         for(k=0;k<r.cells.length;k++){
             cell=node("td",tr);cell.className="time-cell";
-            if(!daily&&s.highlight_today&&d.days[k].today)cell.style.background=s.accent;
+            if(!daily&&s.highlight_today&&d.days[k].today){cell.style.background=s.accent;cell.style.color=contrast(s.accent);}
             var times=d.days[k].covered?(r.cells[k].length?r.cells[k]:["—"]):["Нет данных"];
             for(n=0;n<times.length;n++)node("div",cell,times[n]).className="interval";
         }
@@ -81,7 +89,11 @@ function render(){
     if(group.length)groups.push(group);
     page=page%groups.length;
     body.textContent="";
-    for(i=0;i<groups[page].length;i++)body.appendChild(rows[groups[page][i]]);
+    for(i=0;i<groups[page].length;i++){
+        var row=rows[groups[page][i]];
+        if(i%2===0&&s.stripe_color)row.style.background=s.stripe_color;
+        body.appendChild(row);
+    }
     // An unusually tall single row can require a smaller font to remain intact.
     if(table.getBoundingClientRect().height>available&&groups[page].length===1){
         var ratio=available/table.getBoundingClientRect().height;
@@ -93,7 +105,7 @@ function render(){
         var bar=node("div",progress);bar.style.animationDuration=s.seconds+"s";
     }
 }
-function rotate(){clearTimeout(timer);if(current.enabled){timer=setTimeout(function(){page++;render();rotate();},current.style.seconds*1000);}}
+function rotate(){clearTimeout(timer);if(current.enabled){timer=setTimeout(function(){page++;render();var content=root.querySelector(".board-content");if(content)content.className+=" page-enter";rotate();},current.style.seconds*1000);}}
 function request(method,path,done){
     var xhr=new XMLHttpRequest(), finished=false;
     function finish(ok){if(finished)return;finished=true;done(ok,xhr);}

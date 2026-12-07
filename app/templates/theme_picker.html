@@ -1,0 +1,12 @@
+{% macro picker(themes,theme_labels) %}
+<div class="theme-picker" data-themes="{{ themes|tojson|forceescape }}">
+<p class="mb-1">Готовые темы оформления</p>
+<div class="d-flex flex-wrap gap-2">
+{% for key,theme in themes.items() %}
+<button type="button" class="theme-choice btn btn-outline-secondary" data-theme="{{ key }}">
+<span class="d-block rounded mb-1 p-2" style="background:{{ theme.header_color }};color:white">Расписание</span>
+<span class="d-block rounded p-1" style="background:{{ theme.stripe_color }};color:{{ theme.foreground }}">101 · 08:00–14:00</span>
+{{ theme_labels[key] }}</button>
+{% endfor %}
+</div><small>Выбор темы меняет цвета, размер шрифта и максимум строк в этой форме. Изменения применяются после сохранения.</small></div>
+{% endmacro %}
