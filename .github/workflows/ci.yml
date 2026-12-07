@@ -119,4 +119,13 @@ jobs:
           python-version: '3.12'
       - run: pip install pytest 'playwright>=1.51,<2'
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q tests/test_tv_browser.py
+      - name: Build local frontend assets
+        run: |
+          docker build --target frontend -t archimed-frontend-ci .
+          id=$(docker create archimed-frontend-ci)
+          docker cp "$id:/assets/vendor" /tmp/archimed-vendor
+          docker rm "$id"
+      - run: pip install jinja2
+      - run: python -m pytest -q tests/test_tv_browser.py tests/test_admin_browser.py
+        env:
+          ADMIN_VENDOR_DIR: /tmp/archimed-vendor
