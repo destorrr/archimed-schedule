@@ -201,18 +201,25 @@ def test_weekly_variable_height_pages(browser_page):
     page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
     page.clock.install()
     page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
+    page.evaluate("()=>document.fonts.ready")
+    page.clock.run_for(50)
     for width,height in [(1920,1080),(3840,2160)]:
         page.set_viewport_size({"width":width,"height":height})
+        page.clock.run_for(50)
         seen=[]
         pages=int(page.locator(".page-number").inner_text().split("/")[-1])
         for _ in range(pages):
-            seen.extend(page.locator("tbody tr td:nth-child(2) strong").all_text_contents())
-            table=page.locator("table").bounding_box()
-            footer=page.locator("footer").bounding_box()
-            assert table["y"]+table["height"]<=footer["y"]
-            assert footer["y"]+footer["height"]<=height
-            assert page.locator("tbody tr").count()<=9
-            page.clock.run_for(3100)
+            frame=page.evaluate('''()=>({
+                names:Array.from(document.querySelectorAll("tbody tr td:nth-child(2) strong"),e=>e.textContent),
+                table:document.querySelector("table").getBoundingClientRect().bottom,
+                footer:document.querySelector("footer").getBoundingClientRect().top,
+                bottom:document.querySelector("footer").getBoundingClientRect().bottom
+            })''')
+            seen.extend(frame["names"])
+            assert frame["table"]<=frame["footer"]
+            assert frame["bottom"]<=height
+            assert 0<len(frame["names"])<=9
+            page.clock.run_for(3000)
         assert sorted(seen)==sorted(row["doctor"] for row in data["data"]["rows"])
     assert not errors
 
