@@ -4,7 +4,7 @@ import pytest
 
 def test_normalization():
     b,r,s,d,l=normalize(DemoDirectories().fetch())
-    assert len(b)==2 and len(r)==2 and len(d)==3
+    assert len(b)==2 and len(r)==4 and len(d)==14
     assert r[0]["building_id"]==1 and d[0]["primary_specialty_id"]==1
     assert l[0]["specialty_id"]==2
 
