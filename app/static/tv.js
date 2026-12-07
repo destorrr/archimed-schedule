@@ -4,6 +4,13 @@
 var root=document.getElementById("board"), slug=root.getAttribute("data-slug"),
     current=JSON.parse(document.getElementById("initial").textContent), page=0, timer=null,
     clock=null, disconnected=false;
+var cacheKey="archimed-schedule:v1:"+slug;
+function remember(value){
+    try{
+        if(value.enabled&&value.data&&value.data.status!=="pending")localStorage.setItem(cacheKey,JSON.stringify(value));
+        else localStorage.removeItem(cacheKey);
+    }catch(e){}
+}
 function node(tag,parent,value){var e=document.createElement(tag);if(value!==undefined)e.textContent=value;parent.appendChild(e);return e;}
 function pad(n){return n<10?"0"+n:String(n);}
 function clinicClock(){var d=new Date(Date.now()+7*3600000);return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1)+"."+d.getUTCFullYear()+" "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}
@@ -50,12 +57,13 @@ function poll(){
             var changed=current.version!==next.version, wasOffline=disconnected;
             var reset=!current.enabled||!next.enabled||current.date!==next.date||(current.enabled&&next.enabled&&current.style.rows!==next.style.rows);
             disconnected=false;
-            if(changed){current=next;if(reset)page=0;render();if(reset)rotate();}
+            remember(next);
+            if(changed){var speedChanged=current.enabled&&next.enabled&&current.style.seconds!==next.style.seconds;current=next;if(reset)page=0;render();if(reset||speedChanged)rotate();}
             else if(wasOffline)render();
         }else if(!disconnected){disconnected=true;render();}
         request("POST","/api/displays/"+encodeURIComponent(slug)+"/heartbeat",function(){});
         setTimeout(poll,15000);
     });
 }
-render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);poll();
+remember(current);render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);poll();
 }());
