@@ -222,3 +222,46 @@ def reset_password(request: Request, user_id: int, password: str = Form(), csrf:
         audit(db, actor, "user.password_reset", user.id, user.organization_id)
         commit(db)
     return redirect("/admin")
+
+
+@router.get("/sync")
+def sync_status(request: Request):
+    from app.models import SyncRun, SyncState
+    with Session(request.app.state.engine) as db:
+        user, s = current_user(db, request)
+        state = db.get(SyncState, "schedule")
+        runs = db.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all() if user.role == "admin" else []
+        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs)
+        db.commit()
+        return response
+
+@router.post("/sync")
+def manual_sync(request: Request, csrf: str = Form(), simulate_failure: str = Form("false")):
+    from integration.archimed.source import DemoSource
+    from integration.archimed.sync import run_once
+    with Session(request.app.state.engine) as db:
+        actor, s = current_user(db, request)
+        require_admin(actor)
+        csrf_check(s, csrf)
+        audit(db, actor, "sync.manual", None)
+        db.commit()
+    result = run_once(request.app.state.engine, DemoSource(simulate_failure == "true"), trigger="manual")
+    if result == "busy":
+        raise HTTPException(409, "Синхронизация уже выполняется")
+    return redirect("/admin/sync")
+
+@router.post("/sync/interval")
+def update_sync_interval(request: Request, csrf: str = Form(), seconds: int = Form()):
+    from app.models import SystemSetting
+    from sqlalchemy.dialects.postgresql import insert
+    with Session(request.app.state.engine) as db:
+        actor, s = current_user(db, request)
+        require_admin(actor)
+        csrf_check(s, csrf)
+        if not 15 <= seconds <= 3600:
+            raise HTTPException(422, "Интервал: 15–3600 секунд")
+        stmt = insert(SystemSetting).values(key="sync_interval_seconds", value=str(seconds))
+        db.execute(stmt.on_conflict_do_update(index_elements=["key"], set_={"value": str(seconds)}))
+        audit(db, actor, "sync.interval", None)
+        db.commit()
+    return redirect("/admin/sync")
