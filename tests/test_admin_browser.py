@@ -38,6 +38,7 @@ def test_sync_status_partial_refresh():
         page.route("http://demo.test/**",route)
         page.goto("http://demo.test/admin/sync")
         expect(page.locator("#sync-status")).to_contain_text("Смен: 10")
+        expect(page.locator("#mis-tls-mode")).to_contain_text("off")
         page.locator('input[name="seconds"]').fill("123")
         page.get_by_role("link",name="Обновить статус").click()
         expect(page.locator("#sync-status")).to_contain_text("Смен: 42")

@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import Settings
+from integration.archimed.connection import warn_tls_mode
 from app.auth import COOKIE, IDLE
 from app.admin.routes import router as admin_router
 from app.admin.directory_routes import router as directory_router
@@ -24,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.settings = settings or Settings.from_env()
+        warn_tls_mode(app.state.settings.mis_tls_mode,demo=app.state.settings.mode=="DEMO")
         app.state.engine = build_engine(app.state.settings)
         try:
             if app.state.settings.mode=="PRODUCTION":

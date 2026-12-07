@@ -1,6 +1,7 @@
 """Owner-invoked read-only checks. Never import into PostgreSQL or print source rows."""
 import argparse
-from integration.archimed.connection import MisConnection
+import logging
+from integration.archimed.connection import MisConnection, MisConnectionError, MisTlsModeError, warn_tls_mode
 from integration.archimed.source import ArchimedSource,clinic_today,window,validate
 from integration.archimed.directories import ArchimedDirectories,normalize
 
@@ -24,10 +25,16 @@ def main():
     parser.parse_args()
     try:
         config=MisConnection.from_env()
-        check(config.connect)
-    except Exception:
-        print("Проверка МИС не пройдена. Проверьте драйвер, TLS, права SELECT и параметры подключения.")
+        logging.basicConfig(level=logging.INFO,format="%(levelname)s %(message)s")
+        warn_tls_mode(config.tls_mode)
+        counts=check(config.connect)
+    except (MisConnectionError,MisTlsModeError) as exc:
+        print("Проверка МИС не пройдена. "+str(exc))
         return 1
+    except Exception:
+        print("Проверка МИС не пройдена. Проверьте драйвер, MIS_TLS_MODE, права SELECT и параметры подключения.")
+        return 1
+    print("Корпусов: {buildings}; кабинетов: {rooms}; врачей: {doctors}; смен: {shifts}".format(**counts))
     print("Проверка чтения пройдена. Данные не импортированы. Требуется сверка с МИС и проверка прав DBA.")
     return 0
 
