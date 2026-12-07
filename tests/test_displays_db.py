@@ -97,3 +97,24 @@ def test_draft_preview_does_not_save(state):
         d=db.get(Display,int(path.rsplit("/",1)[1]))
         assert d.style=={} and not d.enabled and d.filters["buildings"]==[]
     assert "DEMO unsaved" not in c.get(path+"/preview").text
+
+
+def test_draft_logo_saved_only_with_form(state):
+    from io import BytesIO
+    from PIL import Image
+    c,(a,b)=state
+    token=login(c,"demo-resp")
+    path=c.post(f"/admin/organizations/{a}/displays",data={"csrf":token,"name":"DEMO logo","slug":"draft-logo"},follow_redirects=False).headers["location"]
+    data={"csrf":token,"name":"DEMO logo","slug":"draft-logo","days":[str(i) for i in range(7)]}
+    out=BytesIO()
+    Image.new("RGB",(20,20)).save(out,format="PNG")
+    files={"draft_logo":("logo.png",out.getvalue(),"image/png")}
+    response=c.post(path+"/preview-draft",data=data,files=files)
+    assert response.status_code==200 and response.json()["logo_url"].startswith("data:image/png;base64,")
+    assert c.get(path+"/logo").status_code==404
+    assert c.post(path+"/form",data=data,files=files,follow_redirects=False).status_code==303
+    assert c.get(path+"/logo").status_code==200
+    assert c.post(path+"/preview-draft",data={**data,"remove_logo":"on"}).json()["logo_url"] is None
+    assert c.get(path+"/logo").status_code==200
+    assert c.post(path+"/form",data={**data,"remove_logo":"on"},follow_redirects=False).status_code==303
+    assert c.get(path+"/logo").status_code==404
