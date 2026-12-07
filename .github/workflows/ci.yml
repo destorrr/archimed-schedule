@@ -54,6 +54,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 200
           docker compose up -d --no-build --wait --wait-timeout 180 schedule-app
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 403
+      - name: Trusted reverse proxy (D2)
+        run: |
+          gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q schedule-app)")
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/admin/login)" = 403
+          TRUSTED_PROXY_IPS="$gateway" docker compose up -d --no-build --wait --wait-timeout 180 schedule-app
+          curl --fail --silent -D /tmp/proxy-headers -o /dev/null -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 192.0.2.20' http://127.0.0.1:8000/admin/login
+          grep -i '^set-cookie:.*Secure' /tmp/proxy-headers
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login)" = 403
+          docker compose up -d --no-build --wait --wait-timeout 180 schedule-app
       - name: Authentication and synchronization integration tests
         run: |
           docker compose stop schedule-sync

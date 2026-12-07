@@ -2,6 +2,7 @@ x-app-env: &app-env
   DEMO_HTTP: ${DEMO_HTTP:-false}
   DEMO_HTTP_ALLOWED_IPS: ${DEMO_HTTP_ALLOWED_IPS:-127.0.0.1,::1}
   APP_BIND: ${APP_BIND:-127.0.0.1}
+  TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS-127.0.0.1,::1}
   APP_MODE: ${APP_MODE:-DEMO}
   MIS_PRODUCTION_APPROVED: ${MIS_PRODUCTION_APPROVED:-false}
   MIS_PREFLIGHT_ENABLED: ${MIS_PREFLIGHT_ENABLED:-false}
@@ -40,7 +41,7 @@ services:
     depends_on:
       schedule-db:
         condition: service_healthy
-    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"]
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
     healthcheck:

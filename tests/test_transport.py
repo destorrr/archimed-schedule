@@ -24,3 +24,35 @@ def test_transport(enabled,host,scheme,allowed):
 def test_invalid_demo_transport(kwargs):
     with pytest.raises(ValueError):
         Settings(db_password="synthetic",demo_http=True,**kwargs)
+
+
+@pytest.mark.parametrize("value",["*","0.0.0.0/0","::/0","not-an-ip"])
+def test_invalid_trusted_proxy(value):
+    with pytest.raises(ValueError):
+        Settings(db_password="synthetic",trusted_proxy_ips=(value,))
+
+
+@pytest.mark.parametrize("peer,forwarded,expected",[
+    ("192.0.2.10","https",303),
+    ("192.0.2.10","http",403),
+    ("203.0.113.10","https",403),
+])
+def test_proxy_transport(peer,forwarded,expected):
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from app.admin import routes
+    # Stub only the database-dependent authentication route; retain actual
+    # middleware and the transport guard.
+    from fastapi import Request
+    from app.auth import require_transport
+    app=create_app(Settings(db_password="synthetic",trusted_proxy_ips=("192.0.2.10",)))
+    @app.get("/transport-test")
+    def probe(request:Request):
+        require_transport(request)
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse("/admin/login",status_code=303)
+    with patch("app.main.enforce_mode"):
+        with TestClient(app,client=(peer,50000)) as client:
+            response=client.get("/transport-test",headers={"X-Forwarded-Proto":forwarded,"X-Forwarded-For":"203.0.113.20"},follow_redirects=False)
+            assert response.status_code==expected

@@ -1,6 +1,6 @@
 """Configuration for the local application database (never the MIS)."""
 import os
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from dataclasses import dataclass, field
 
 from sqlalchemy.engine import URL
@@ -16,6 +16,7 @@ class Settings:
     demo_http: bool = False
     demo_http_allowed_ips: tuple[str, ...] = ("127.0.0.1", "::1")
     app_bind: str = "127.0.0.1"
+    trusted_proxy_ips: tuple[str, ...] = ("127.0.0.1", "::1")
     production_approved: bool = False
     db_password: str = field(default="", repr=False)
 
@@ -26,6 +27,10 @@ class Settings:
             raise ValueError("PRODUCTION требует явного допуска, отдельной БД schedule_production и HTTPS") 
         if self.mode=="DEMO" and self.db_name=="schedule_production":
             raise ValueError("DEMO не может использовать production БД")
+        for value in self.trusted_proxy_ips:
+            network = ip_network(value, strict=True)
+            if network.prefixlen == 0:
+                raise ValueError("TRUSTED_PROXY_IPS: запрещено доверять всем адресам")
         if self.demo_http:
             if not ip_address(self.app_bind).is_loopback:
                 raise ValueError("DEMO_HTTP требует APP_BIND на loopback")
@@ -52,6 +57,7 @@ class Settings:
             demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
             demo_http_allowed_ips=tuple(x.strip() for x in os.getenv("DEMO_HTTP_ALLOWED_IPS", "127.0.0.1,::1").split(",") if x.strip()),
             app_bind=os.getenv("APP_BIND", "127.0.0.1"),
+            trusted_proxy_ips=tuple(x.strip() for x in os.getenv("TRUSTED_PROXY_IPS", "127.0.0.1,::1").split(",") if x.strip()),
             mode=os.getenv("APP_MODE", "DEMO").upper(),
             db_host=os.getenv("DB_HOST", "schedule-db"),
             db_port=int(os.getenv("DB_PORT", "5432")),

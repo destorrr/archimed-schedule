@@ -11,7 +11,7 @@ docker compose up -d --build --wait
 docker compose exec schedule-app python -m app.cli create-admin --login admin
 ```
 
-Администрирование через HTTPS. Для ТВ разрешить HTTP только в доверенной сети. Проверить readiness и резервирование по deployment.md.
+Администрирование через HTTPS. Настройте TRUSTED_PROXY_IPS по [инструкции](deployment.md#доверенный-https-reverse-proxy-d2); не используйте FORWARDED_ALLOW_IPS=*. Для ТВ разрешить HTTP только в доверенной сети. Проверить readiness и резервирование по deployment.md.
 
 ## 2. Предварительная проверка МИС
 
