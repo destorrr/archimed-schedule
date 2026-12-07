@@ -19,7 +19,9 @@ class Partial:
         yield DemoSource().fetch(*args)[0]
         raise ConnectionError("synthetic secret")
 
-def test_atomic_replace_and_failure():
+def test_atomic_replace_and_failure(caplog):
+    import logging
+    caplog.set_level(logging.INFO, logger="integration.archimed.sync")
     engine=build_engine(Settings.from_env())
     today=date(2026,12,7)
     try:
@@ -31,6 +33,10 @@ def test_atomic_replace_and_failure():
             count=db.get(SyncState,"schedule").row_count
             assert count>0
         assert run_once(engine,Partial(),today)=="error"
+        assert "Начало синхронизации расписания" in caplog.text
+        assert "status=success" in caplog.text
+        assert "status=error code=sync_failed" in caplog.text
+        assert "synthetic secret" not in caplog.text
         with Session(engine) as db:
             assert db.get(SyncState,"schedule").last_success==before
             assert len(db.scalars(select(MisSchedule)).all())==count

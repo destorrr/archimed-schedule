@@ -40,6 +40,17 @@ jobs:
           docker compose exec -T schedule-app alembic upgrade head
           docker compose exec -T schedule-db psql -U schedule -d schedule -Atc 'SELECT version_num FROM alembic_version' | grep -qx 0007_heartbeat
           test "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q schedule-sync)")" = true
+      - name: Verify synchronization worker logs (D4)
+        run: |
+          for i in $(seq 1 30); do
+            docker compose logs --no-color schedule-sync > /tmp/sync-logs
+            if grep -q 'status=success rows=' /tmp/sync-logs && grep -q 'next_delay=' /tmp/sync-logs; then break; fi
+            sleep 2
+          done
+          grep -q 'Воркер синхронизации запущен' /tmp/sync-logs
+          grep -q 'Начало синхронизации расписания' /tmp/sync-logs
+          grep -q 'status=success rows=' /tmp/sync-logs
+          grep -q 'next_delay=' /tmp/sync-logs
       - name: Verify registry overlay without pulling unpublished images
         run: |
           export REGISTRY_IMAGE=archimed-schedule:local
