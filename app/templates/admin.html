@@ -7,9 +7,9 @@
 <form method="post" action="/admin/organizations"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название организации <input name="name" required maxlength="200"></label><button>Добавить</button></form>
 <h2>Пользователи</h2><ul>{% for item in users %}<li>{{ item.login }} — {{ 'Администратор' if item.role == 'admin' else 'Ответственный' }} — {{ 'Активен' if item.active else 'Отключён' }}
 {% if item.role != 'admin' %}<form method="post" action="/admin/users/{{ item.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Отключить' if item.active else 'Включить' }}</button></form>{% endif %}
-<form method="post" action="/admin/users/{{ item.id }}/password"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новый пароль <input type="password" name="password" minlength="12" maxlength="256" required autocomplete="new-password"></label><button>Сменить пароль</button></form></li>{% endfor %}</ul>
+<form method="post" action="/admin/users/{{ item.id }}/password"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новый пароль <input type="password" name="password" minlength="4" maxlength="256" required autocomplete="new-password"></label><button>Сменить пароль</button></form></li>{% endfor %}</ul>
 <form method="post" action="/admin/users"><input type="hidden" name="csrf" value="{{ csrf }}">
-<label>Логин <input name="login" required maxlength="100"></label><label>Пароль <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+<label>Логин <input name="login" required maxlength="100"></label><label>Пароль <input type="password" name="password" required minlength="4" maxlength="256" autocomplete="new-password"></label>
 <label>Роль <select name="role"><option value="responsible">Ответственный</option><option value="admin">Администратор</option></select></label>
 <label>Организация <select name="organization_id"><option value="">Не выбрана (для администратора)</option>{% for org in orgs %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}</select></label><button>Добавить пользователя</button></form>{% endif %}
 </main></body></html>

@@ -31,8 +31,8 @@ def normalize_login(value):
     return value
 
 def hash_password(value):
-    if not 12 <= len(value) <= 256:
-        raise ValueError("Пароль должен содержать 12–256 символов")
+    if not 4 <= len(value) <= 256:
+        raise ValueError("Пароль должен содержать 4–256 символов")
     return hasher.hash(value)
 
 def verify_password(encoded, value):

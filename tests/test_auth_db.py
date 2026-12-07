@@ -63,3 +63,11 @@ def test_rate_limit(state):
     for _ in range(5):
         assert c.post("/admin/login",data={"login":"demo-admin","password":"wrong","csrf":token}).status_code==401
     assert c.post("/admin/login",data={"login":"demo-admin","password":"wrong","csrf":token}).status_code==429
+
+
+def test_four_character_password(state):
+    c,(a,_)=state
+    token=login(c,"demo-admin")
+    data={"login":"demo-short","password":"abcd","role":"responsible","organization_id":str(a),"csrf":token}
+    assert c.post("/admin/users",data={**data,"password":"abc"},follow_redirects=False).status_code==422
+    assert c.post("/admin/users",data=data,follow_redirects=False).status_code==303
