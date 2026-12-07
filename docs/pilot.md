@@ -44,3 +44,17 @@ python -m integration.archimed.preflight --confirm-read-only
 ## Подготовленный runtime (не запускать до допуска)
 
 Код выбора источника требует APP_MODE=PRODUCTION, MIS_PRODUCTION_APPROVED=true, MIS_PREFLIGHT_ENABLED=true, POSTGRES_DB=schedule_production, DEMO_HTTP=false и реквизиты МИС. Использовать отдельный Compose-проект и новый том. Маркер режима защищает от смешивания; не переносить DEMO-дамп в production. До проверки отсутствий и сборки образа с ODBC запуск PRODUCTION не разрешён. Страница синхронизации предусматривает проверку МИС только администратором, с CSRF и безопасным статусом.
+
+
+## Docker-образ с ODBC
+
+Ветка подготовки добавляет target production на Debian 12 / Python 3.12 с msodbcsql18 из официального репозитория Microsoft и pyodbc. DEMO target не устанавливает драйвер. Перед сборкой оператор знакомится с лицензией Microsoft ODBC и явно задаёт ACCEPT_ODBC_EULA=Y. CI проверяет установку и регистрацию драйвера без сети и без соединения с МИС. Публикация образа с драйвером в GHCR требует отдельной проверки лицензионных условий; пока локальная сборка.
+
+Для отдельного production-проекта подготовить защищённый env-файл с APP_BUILD_TARGET=production, APP_IMAGE_TAG=production-local, ACCEPT_ODBC_EULA=Y, отдельным POSTGRES_DB=schedule_production и портом. Сборка без запуска:
+
+```sh
+docker compose --env-file .env.production -p archimed-production build
+docker run --rm --network none archimed-schedule:production-local python -c 'from integration.archimed.runtime import verify_driver; verify_driver()'
+```
+
+Не использовать DEMO-том. Не запускать импорт до проверки TLS, прав DBA и отсутствий. При корпоративном CA доверенный корневой сертификат необходимо установить в контейнеры, не отключая проверку TLS. Конкретный способ внедрения CA ещё требуется согласовать.

@@ -66,6 +66,18 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v
+  odbc-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ODBC image
+        run: docker build --target production --build-arg ACCEPT_ODBC_EULA=Y -t archimed-schedule:odbc-ci .
+      - name: Verify installed driver without network
+        run: |
+          docker run --rm --network none archimed-schedule:odbc-ci python -c 'import os,pyodbc; from integration.archimed.runtime import verify_driver; assert os.getuid()!=0; verify_driver(); print(pyodbc.drivers())'
+          docker run --rm --network none archimed-schedule:odbc-ci odbcinst -q -d
+          docker run --rm --network none archimed-schedule:odbc-ci python -m integration.archimed.preflight --help
   dependency-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
