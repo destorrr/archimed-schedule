@@ -1,3 +1,14 @@
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /assets
+RUN npm pack --ignore-scripts bootstrap@5.3.8 htmx.org@2.0.4 \
+    && mkdir bootstrap htmx vendor \
+    && tar -xzf bootstrap-5.3.8.tgz -C bootstrap --strip-components=1 \
+    && tar -xzf htmx.org-2.0.4.tgz -C htmx --strip-components=1 \
+    && cp bootstrap/dist/css/bootstrap.min.css vendor/ \
+    && cp htmx/dist/htmx.min.js vendor/ \
+    && cp bootstrap/LICENSE vendor/bootstrap-LICENSE.txt \
+    && cp htmx/LICENSE vendor/htmx-LICENSE.txt
+
 FROM python:3.12-slim-bookworm AS demo
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
@@ -6,6 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && groupadd --system schedule \
     && useradd --system --gid schedule --no-create-home schedule
 COPY app ./app
+COPY --from=frontend /assets/vendor ./app/static/vendor
 COPY integration ./integration
 COPY migrations ./migrations
 COPY alembic.ini .

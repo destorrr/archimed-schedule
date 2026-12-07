@@ -6,3 +6,15 @@ h1 { line-height: 1.2; margin: 12px 0 24px; }
 a { color: #145b8b; }
 
 form { margin: 12px 0; } label { display: block; margin: 8px 0; } input, select, button { font: inherit; max-width: 100%; padding: 6px; } button { cursor: pointer; } li { margin: 10px 0; }
+
+/* Administrative pages only; TV retains its independent renderer. */
+.admin-page { font-size: 16px; }
+.admin-page main { max-width: 1140px; margin: 2rem auto; padding: 1.5rem; }
+.admin-page .login-panel { max-width: 520px; }
+.admin-page h2 { font-size: 1.35rem; margin-top: 1.5rem; }
+.admin-page .form-control, .admin-page .form-select { max-width: 36rem; }
+.admin-page .form-check-input { margin-right: .4rem; }
+.admin-page .btn { margin: .15rem .25rem .15rem 0; }
+.admin-page .setting-field { padding: .5rem; border-bottom: 1px solid #e5e7eb; }
+.admin-page #row-order-list li { padding: .4rem; border-bottom: 1px solid #e5e7eb; }
+@media (max-width: 600px) { .admin-page main { margin: 0; padding: 1rem; } }
