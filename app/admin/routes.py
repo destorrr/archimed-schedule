@@ -275,7 +275,7 @@ def sync_status(request: Request):
         state = db.get(SyncState, "schedule")
         runs = db.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all() if user.role == "admin" else []
         from app.retention import settings, LABELS
-        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS, mode=request.app.state.settings.mode, mis_check=db.get(SystemSetting,"mis_preflight_status") if user.role=="admin" else None)
+        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS, mode=request.app.state.settings.mode, sync_interval=(db.get(SystemSetting,"sync_interval_seconds").value if db.get(SystemSetting,"sync_interval_seconds") else "60"), mis_check=db.get(SystemSetting,"mis_preflight_status") if user.role=="admin" else None)
         db.commit()
         return response
 

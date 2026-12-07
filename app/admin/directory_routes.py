@@ -56,7 +56,7 @@ def directories(request: Request):
                 overrides[(org.id,doc_id)]=db.get(OrganizationDoctorSetting,(org.id,doc_id))
         state=db.get(SyncState,"directories")
         interval=db.get(SystemSetting,"directory_interval_seconds")
-        response=page(request,"directories.html",user=user,csrf=s.csrf,buildings=buildings,rooms=rooms,orgs=orgs,doctors=doctors,overrides=overrides,state=state,interval=interval.value if interval else "3600")
+        response=page(request,"directories.html",user=user,csrf=s.csrf,buildings=buildings,rooms=rooms,orgs=orgs,doctors=doctors,overrides=overrides,state=state,interval=interval.value if interval else "3600",mode=request.app.state.settings.mode)
         db.commit()
         return response
 
