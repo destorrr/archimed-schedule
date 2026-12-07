@@ -104,13 +104,13 @@ def sync_directories(engine, source, trigger="scheduled"):
             values=dict(key="directories",last_success=finished,start_date=clinic_today(),end_date=clinic_today(),row_count=sum(map(len,data)))
             stmt=insert(SyncState).values(**values)
             db.execute(stmt.on_conflict_do_update(index_elements=["key"],set_={k:v for k,v in values.items() if k!="key"}))
-            db.add(SyncRun(started_at=started,finished_at=finished,status="success",trigger="directories_"+trigger,row_count=values["row_count"]))
+            db.add(SyncRun(started_at=started,finished_at=finished,status="success",trigger="dir_"+trigger,row_count=values["row_count"]))
             db.commit()
             return "success"
         except Exception:
             db.rollback()
             try:
-                db.add(SyncRun(started_at=started,finished_at=datetime.now(timezone.utc),status="error",trigger="directories_"+trigger,error_code="directory_failed"))
+                db.add(SyncRun(started_at=started,finished_at=datetime.now(timezone.utc),status="error",trigger="dir_"+trigger,error_code="directory_failed"))
                 db.commit()
             except Exception:
                 db.rollback()

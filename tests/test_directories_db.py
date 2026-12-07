@@ -2,9 +2,10 @@ import os
 from datetime import date
 import pytest
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 from app.config import Settings
 from app.db import build_engine
-from app.models import MisBuilding, RoomSetting, MisRoom, SyncState, OrganizationBuilding, Organization
+from app.models import MisBuilding, RoomSetting, MisRoom, SyncState, OrganizationBuilding, Organization, SyncRun
 from integration.archimed.directories import DemoDirectories,sync_directories
 from integration.archimed.sync import run_once
 from test_auth_db import state,login
@@ -27,9 +28,13 @@ def test_preserve_local_settings():
             db.merge(RoomSetting(room_id=2,public_name="DEMO local"))
             db.commit()
             before=db.get(SyncState,"directories").last_success
+            run=db.scalar(select(SyncRun).order_by(SyncRun.id.desc()))
+            assert run.trigger=="dir_scheduled" and run.status=="success"
         assert sync_directories(engine,Broken())=="error"
         with Session(engine) as db:
             assert db.get(SyncState,"directories").last_success==before
+            run=db.scalar(select(SyncRun).order_by(SyncRun.id.desc()))
+            assert run.trigger=="dir_scheduled" and run.status=="error"
             assert db.get(MisBuilding,2).active
         assert sync_directories(engine,Missing())=="success"
         with Session(engine) as db:

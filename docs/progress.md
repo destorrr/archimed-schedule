@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Основная ветка main: этапы 0–3 приняты; PR #4 слит в 7adae3f после успешных unit/compose для 6608979 ([CI](https://github.com/destorrr/archimed-schedule/actions/runs/47739208068)).
-- Ветка feat/directories: этап 4, CI и merge ожидаются.
+- Ветка feat/directories, PR #5: первый CI 47739835210 — unit успешен, compose не прошёл (3 ошибки: trigger directories_scheduled длиннее VARCHAR(20)). Исправлено сокращением префикса до dir_, добавлены проверки успешной и ошибочной записи журнала. Повторный CI и merge ещё не подтверждены.
 - Только DEMO, подключение к реальной МИС и эксплуатация в клинике пока запрещены.
 
 ## Этапы
