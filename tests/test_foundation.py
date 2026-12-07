@@ -36,7 +36,7 @@ def test_home(client):
     assert "Электронное расписание врачей" in response.text
     assert "DEMO" in response.text
     assert client.get("/static/base.css").status_code == 200
-    assert client.get("/admin").status_code == 404
+    assert client.get("/admin").status_code == 403
 
 
 def test_liveness(client):

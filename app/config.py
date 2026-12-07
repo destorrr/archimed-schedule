@@ -12,12 +12,13 @@ class Settings:
     db_port: int = 5432
     db_name: str = "schedule"
     db_user: str = "schedule"
+    demo_http: bool = False
     db_password: str = field(default="", repr=False)
 
     def __post_init__(self):
         # Fail closed until the read-only adapter is implemented.
         if self.mode != "DEMO":
-            raise ValueError("На этапе 1 доступен только DEMO")
+            raise ValueError("Пока доступен только DEMO")
         if not self.db_password:
             raise ValueError("POSTGRES_PASSWORD обязателен")
         if not 1 <= self.db_port <= 65535:
@@ -34,6 +35,7 @@ class Settings:
     @classmethod
     def from_env(cls):
         return cls(
+            demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
             mode=os.getenv("APP_MODE", "DEMO").upper(),
             db_host=os.getenv("DB_HOST", "schedule-db"),
             db_port=int(os.getenv("DB_PORT", "5432")),

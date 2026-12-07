@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import Settings
+from app.admin.routes import router as admin_router
 from app.db import build_engine, database_ready
 
 ROOT = Path(__file__).resolve().parent
@@ -15,7 +16,8 @@ ROOT = Path(__file__).resolve().parent
 def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.engine = build_engine(settings or Settings.from_env())
+        app.state.settings = settings or Settings.from_env()
+        app.state.engine = build_engine(app.state.settings)
         try:
             yield
         finally:
@@ -23,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Электронное расписание врачей", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(admin_router)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
 

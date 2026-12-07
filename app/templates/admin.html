@@ -1,0 +1,15 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Управление</title><link rel="stylesheet" href="/static/base.css"></head><body><main>
+<h1>Электронное расписание врачей</h1><p>Пользователь: {{ user.login }}</p>
+<form action="/admin/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Выйти</button></form>
+<h2>Организации</h2><ul>{% for org in orgs %}<li><a href="/admin/organizations/{{ org.id }}">{{ org.name }}</a>
+{% if user.role == 'admin' %}<form method="post" action="/admin/organizations/{{ org.id }}/rename"><input type="hidden" name="csrf" value="{{ csrf }}"><input aria-label="Название" name="name" value="{{ org.name }}" required maxlength="200"><button>Переименовать</button></form>{% endif %}</li>{% endfor %}</ul>
+{% if user.role == 'admin' %}
+<form method="post" action="/admin/organizations"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название организации <input name="name" required maxlength="200"></label><button>Добавить</button></form>
+<h2>Пользователи</h2><ul>{% for item in users %}<li>{{ item.login }} — {{ 'Администратор' if item.role == 'admin' else 'Ответственный' }} — {{ 'Активен' if item.active else 'Отключён' }}
+{% if item.role != 'admin' %}<form method="post" action="/admin/users/{{ item.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Отключить' if item.active else 'Включить' }}</button></form>{% endif %}
+<form method="post" action="/admin/users/{{ item.id }}/password"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новый пароль <input type="password" name="password" minlength="4" maxlength="256" required autocomplete="new-password"></label><button>Сменить пароль</button></form></li>{% endfor %}</ul>
+<form method="post" action="/admin/users"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Логин <input name="login" required maxlength="100"></label><label>Пароль <input type="password" name="password" required minlength="4" maxlength="256" autocomplete="new-password"></label>
+<label>Роль <select name="role"><option value="responsible">Ответственный</option><option value="admin">Администратор</option></select></label>
+<label>Организация <select name="organization_id"><option value="">Не выбрана (для администратора)</option>{% for org in orgs %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}</select></label><button>Добавить пользователя</button></form>{% endif %}
+</main></body></html>
