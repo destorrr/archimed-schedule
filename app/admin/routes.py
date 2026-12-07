@@ -161,6 +161,23 @@ def rename_org(request: Request, org_id: int, name: str = Form(), csrf: str = Fo
         commit(db)
     return redirect("/admin")
 
+
+@router.post("/organizations/{org_id}/active")
+def set_org_active(request: Request, org_id: int, active: bool = Form(), csrf: str = Form()):
+    with Session(request.app.state.engine) as db:
+        actor, s = current_user(db, request)
+        require_admin(actor)
+        csrf_check(s, csrf)
+        org = scoped_organization(db, actor, org_id)
+        if org.active != active:
+            org.active = active
+            if not active:
+                db.execute(delete(AuthSession).where(AuthSession.user_id.in_(
+                    select(User.id).where(User.organization_id == org.id))))
+            audit(db, actor, "organization.enable" if active else "organization.disable", org.id, org.id)
+        commit(db)
+    return redirect("/admin")
+
 @router.post("/users")
 def create_user(request: Request, login: str = Form(), password: str = Form(),
                 role: str = Form(), organization_id: str = Form(""), csrf: str = Form()):
@@ -177,7 +194,9 @@ def create_user(request: Request, login: str = Form(), password: str = Form(),
         if role not in ("admin", "responsible") or (role == "admin") != (org_id is None):
             raise HTTPException(422, "Укажите одну организацию для ответственного")
         if org_id is not None:
-            scoped_organization(db, actor, org_id)
+            org = scoped_organization(db, actor, org_id)
+            if not org.active:
+                raise HTTPException(422, "Организация отключена")
         user = User(login=name, password_hash=encoded, role=role, organization_id=org_id, active=True)
         db.add(user)
         try:
