@@ -23,6 +23,8 @@ def test_atomic_replace_and_failure():
     engine=build_engine(Settings.from_env())
     today=date(2026,12,7)
     try:
+        from integration.archimed.directories import DemoDirectories, sync_directories
+        assert sync_directories(engine, DemoDirectories()) == "success"
         assert run_once(engine,DemoSource(),today)=="success"
         with Session(engine) as db:
             before=db.get(SyncState,"schedule").last_success
