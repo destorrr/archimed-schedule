@@ -75,7 +75,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install pip-audit
-      - run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements-pilot.txt
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
