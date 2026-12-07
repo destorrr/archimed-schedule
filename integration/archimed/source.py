@@ -61,6 +61,13 @@ class DemoSource:
                              Shift(base+2, 1, 1, day, 780, 960),
                              Shift(base+3, 2, 2, day, 540, 840),
                              Shift(base+4, 3, 2, day, 900, 1020, 3)])
+                extra = (day-EPOCH).days * 100 + 100000000
+                for doctor in range(4, 15):
+                    room = 3 if doctor <= 9 else 4
+                    rows.append(Shift(extra+doctor, doctor, room, day, 480+(doctor%6)*60, 540+(doctor%6)*60))
+                rows.append(Shift(extra+20, 4, 3, day, 960, 1020))
+            elif day.weekday() == 5:
+                rows.append(Shift((day-EPOCH).days*100+100000099, 4, 3, day, 540, 720))
         return rows
 
 class ArchimedSource:

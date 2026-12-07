@@ -31,7 +31,7 @@ def test_preflight_synthetic_reads():
     schedule.cursor.return_value.fetchall.return_value=rows
     connector=Mock(side_effect=[directory,schedule])
     result=check(connector)
-    assert result=={"buildings":2,"rooms":2,"doctors":3,"shifts":len(rows)}
+    assert result=={"buildings":2,"rooms":4,"doctors":14,"shifts":len(rows)}
     for conn in (directory,schedule):
         conn.close.assert_called_once()
         conn.cursor.return_value.close.assert_called_once()

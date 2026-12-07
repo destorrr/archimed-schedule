@@ -56,7 +56,7 @@ def test_form_logo_preview(state):
     assert r.status_code==303
     path=r.headers["location"]
     assert c.get(path).status_code==200
-    data={"csrf":token,"name":"DEMO visual","slug":"demo-visual","buildings":"1","days":[str(i) for i in range(7)],"override_heading":"on","style_heading":"DEMO heading"}
+    data={"csrf":token,"name":"DEMO visual","slug":"demo-visual","buildings":"1","rooms":"1","days":[str(i) for i in range(7)],"override_heading":"on","style_heading":"DEMO heading"}
     assert c.post(path+"/form",data=data,follow_redirects=False).status_code==303
     assert c.post(path+"/logo",data={"csrf":token},files={"file":("bad.svg",b"<svg/>","image/svg+xml")}).status_code==422
     out=BytesIO()
