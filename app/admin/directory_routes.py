@@ -35,7 +35,9 @@ def doctors_in_org(org_id):
         .where(OrganizationBuilding.organization_id==org_id).distinct())
 
 @router.get("/directories")
-def directories(request: Request):
+def directories(request: Request, tab: str = "buildings"):
+    if tab not in ("buildings","rooms","doctors"):
+        tab="buildings"
     with Session(request.app.state.engine) as db:
         user,s=current_user(db,request)
         buildings_q=select(MisBuilding,OrganizationBuilding,BuildingSetting).outerjoin(OrganizationBuilding,OrganizationBuilding.building_id==MisBuilding.source_id).outerjoin(BuildingSetting,BuildingSetting.building_id==MisBuilding.source_id)
@@ -56,7 +58,7 @@ def directories(request: Request):
                 overrides[(org.id,doc_id)]=db.get(OrganizationDoctorSetting,(org.id,doc_id))
         state=db.get(SyncState,"directories")
         interval=db.get(SystemSetting,"directory_interval_seconds")
-        response=page(request,"directories.html",user=user,csrf=s.csrf,buildings=buildings,rooms=rooms,orgs=orgs,doctors=doctors,overrides=overrides,state=state,interval=interval.value if interval else "3600",mode=request.app.state.settings.mode)
+        response=page(request,"directories.html",tab=tab,user=user,csrf=s.csrf,buildings=buildings,rooms=rooms,orgs=orgs,doctors=doctors,overrides=overrides,state=state,interval=interval.value if interval else "3600",mode=request.app.state.settings.mode)
         db.commit()
         return response
 
@@ -109,7 +111,7 @@ def room_name(request:Request,room_id:int,csrf:str=Form(),name:str=Form("")):
         else: db.execute(delete(RoomSetting).where(RoomSetting.room_id==room_id))
         audit(db,user,"room.name",room_id,assignment.organization_id if assignment else None)
         db.commit()
-    return redirect("/admin/directories")
+    return redirect("/admin/directories?tab=rooms")
 
 @router.post("/directories/doctors/{doctor_id}/description")
 def doctor_description(request:Request,doctor_id:int,csrf:str=Form(),organization_id:str=Form(""),description:str=Form(""),degree:str=Form("")):
@@ -134,7 +136,7 @@ def doctor_description(request:Request,doctor_id:int,csrf:str=Form(),organizatio
         upsert(db,model,keys,{"description":check_text(description,300) or None,"degree":check_text(degree,100) or None})
         audit(db,user,"doctor.description",doctor_id,org_id)
         db.commit()
-    return redirect("/admin/directories")
+    return redirect("/admin/directories?tab=doctors")
 
 @router.post("/directories/refresh")
 def refresh(request:Request,csrf:str=Form()):
