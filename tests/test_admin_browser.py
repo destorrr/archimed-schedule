@@ -75,3 +75,59 @@ def test_admin_shell_navigation():
         assert page.locator(".metric").count()==4
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         browser.close()
+
+
+def test_management_tables_and_dialogs():
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    from playwright.sync_api import sync_playwright, expect
+    env=Environment(loader=FileSystemLoader(ROOT/"app/templates"),autoescape=select_autoescape())
+    vendor=Path(os.environ["ADMIN_VENDOR_DIR"])
+    orgs=[SimpleNamespace(id=1,name="DEMO A",active=True),SimpleNamespace(id=2,name="DEMO B",active=False)]
+    users=[SimpleNamespace(id=1,login="demo-admin",role="admin",active=True,organization_id=None),
+           SimpleNamespace(id=2,login="demo-resp",role="responsible",active=True,organization_id=1)]
+    context=dict(user=users[0],csrf="synthetic",orgs=orgs,users=users)
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        page=browser.new_page(viewport={"width":1440,"height":900})
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        def route(r):
+            path=r.request.url.split("http://demo.test",1)[1]
+            if path in ("/admin/organizations","/admin/users"):
+                name=path.rsplit("/",1)[1]+".html"
+                r.fulfill(body=env.get_template(name).render(**context),content_type="text/html; charset=utf-8")
+            elif path in ("/static/base.css","/static/admin_tables.js"):
+                r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_bytes(),content_type="text/css" if path.endswith(".css") else "application/javascript")
+            elif path.startswith("/static/vendor/"):
+                name=path.rsplit("/",1)[1]
+                r.fulfill(body=(vendor/name).read_bytes(),content_type="text/css" if name.endswith(".css") else "font/woff2")
+            else: r.fulfill(status=404)
+        page.route("http://demo.test/**",route)
+        page.goto("http://demo.test/admin/organizations")
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        page.get_by_role("searchbox").fill("DEMO B")
+        expect(page.locator("tr[data-search-row]:visible")).to_have_count(1)
+        page.get_by_role("searchbox").fill("")
+        page.locator('[data-dialog="org-rename-1"]').click()
+        dialog=page.locator("#org-rename-1")
+        expect(dialog).to_be_visible()
+        expect(dialog.locator('input[name="name"]')).to_have_value("DEMO A")
+        dialog.locator('input[name="name"]').fill("Cancelled")
+        dialog.get_by_role("button",name="Отмена").click()
+        page.locator('[data-dialog="org-rename-1"]').click()
+        expect(dialog.locator('input[name="name"]')).to_have_value("DEMO A")
+        page.keyboard.press("Escape")
+        expect(dialog).not_to_be_visible()
+        page.goto("http://demo.test/admin/users")
+        page.locator('[data-dialog="user-create"]').click()
+        dialog=page.locator("#user-create")
+        dialog.locator('select[name="role"]').select_option("admin")
+        expect(dialog.locator('select[name="organization_id"]')).to_be_disabled()
+        dialog.locator('select[name="role"]').select_option("responsible")
+        expect(dialog.locator('select[name="organization_id"]')).to_be_enabled()
+        expect(dialog.locator('select[name="organization_id"] option')).to_have_count(2)
+        dialog.get_by_role("button",name="Отмена").click()
+        page.locator('[data-dialog="user-password-2"]').click()
+        expect(page.locator("#user-password-2")).to_be_visible()
+        assert not errors
+        browser.close()
