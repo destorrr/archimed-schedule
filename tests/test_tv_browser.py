@@ -78,7 +78,18 @@ def test_fullhd_4k(browser_page):
     from playwright.sync_api import expect
     page,errors=browser_page
     data=json.dumps(payload(),ensure_ascii=False)
-    page.set_content('<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">'+data+'</script>')
+    html='<meta charset="utf-8"><div id="board" data-slug="demo"></div><script type="application/json" id="initial">'+data+'</script>'
+    def route(r):
+        if r.request.url.endswith("/display/demo"):
+            r.fulfill(body=html,content_type="text/html; charset=utf-8")
+        elif r.request.url.endswith("/snapshot"):
+            r.fulfill(json=payload())
+        elif r.request.url.endswith("/heartbeat"):
+            r.fulfill(status=204)
+        else:
+            r.fulfill(status=404)
+    page.route("http://demo.test/**",route)
+    page.goto("http://demo.test/display/demo")
     page.add_style_tag(path=str(ROOT/"app/static/tv.css"))
     page.add_script_tag(path=str(ROOT/"app/static/tv.js"))
     for width,height in [(1920,1080),(3840,2160)]:

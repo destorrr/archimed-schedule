@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Основная ветка main: этапы 0–5; PR #6 слит в d4d196d, CI 47742295582 успешен для 1fab58a.
-- Ветка feat/tv-runtime: этап 6, API, ES5 пагинация, polling, часы UTC+7, heartbeat. Первоначальный head 4cff99c: unit и compose успешны (CI 47742946073). Добавлены Chromium/Playwright проверки пагинации, сети, изменения настроек, отключения и FullHD/4K; новый CI ожидается.
+- Ветка feat/tv-runtime: этап 6, API, ES5 пагинация, polling, часы UTC+7, heartbeat. Первоначальный head 4cff99c: unit и compose успешны (CI 47742946073). Добавлены Chromium/Playwright проверки пагинации, сети, изменения настроек, отключения и FullHD/4K; CI 47743261307: unit/compose успешны; browser 1 passed, 1 failed. Тест разрешения запускался на about:blank, где относительный URL XHR не разрешается. Исправлен тест: HTTP origin demo.test с перехватом snapshot/heartbeat. Повторный CI ожидается.
 - Только DEMO, подключение к реальной МИС и эксплуатация в клинике пока запрещены.
 
 ## Этапы
