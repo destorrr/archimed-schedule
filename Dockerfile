@@ -35,10 +35,7 @@ FROM production AS production-ca
 USER root
 RUN --mount=type=secret,id=mis_ca,required=true \
     test -s /run/secrets/mis_ca \
-    && test "$(grep -c '^-----BEGIN CERTIFICATE----- remains DEMO; production must be selected explicitly.
-FROM demo AS default
-
- /run/secrets/mis_ca)" = 1 \
+    && test "$(grep -c '^-----BEGIN CERTIFICATE-----$' /run/secrets/mis_ca)" = 1 \
     && ! grep -q 'PRIVATE KEY' /run/secrets/mis_ca \
     && openssl x509 -in /run/secrets/mis_ca -noout -checkend 0 \
     && openssl x509 -in /run/secrets/mis_ca -noout -ext basicConstraints | grep -q 'CA:TRUE' \
