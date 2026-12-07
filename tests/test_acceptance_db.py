@@ -83,3 +83,12 @@ def test_manual_order_same_doctor_multiple_rooms(state):
     import json
     data={"csrf":token,"name":"DEMO order","slug":"demo-order","style_json":"{}","filters_json":json.dumps({"buildings":[1,2],"sort":"manual","row_order":[[2,1]]})}
     assert c.post(f"/admin/displays/{did}",data=data,follow_redirects=False).status_code==403
+
+    # A missing shift in the next snapshot must not block editing or copying.
+    with Session(engine) as db:
+        from sqlalchemy import delete
+        db.execute(delete(MisSchedule).where(MisSchedule.source_id==999999))
+        db.commit()
+    data["filters_json"]=json.dumps({"buildings":[1,2],"sort":"manual","row_order":[[1,2],[2,2],[1,1]]})
+    assert c.post(f"/admin/displays/{did}",data=data,follow_redirects=False).status_code==303
+    assert c.post(f"/admin/displays/{did}/copy",data={"csrf":token,"slug":"demo-order-copy"},follow_redirects=False).status_code==303
