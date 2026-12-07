@@ -237,3 +237,69 @@ def test_reset_other_password_revokes_sessions(state):
         csrf_token=csrf(other.get("/admin/login"))
         response=other.post("/admin/login",data={"login":"demo-resp","password":"synthetic-new-password","csrf":csrf_token},follow_redirects=False)
         assert response.status_code==303
+
+
+def test_concurrent_login_and_password_reset(state,monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from sqlalchemy import select
+    import app.admin.routes as routes
+    c,(a,b)=state
+    token=login(c,"demo-admin")
+    with Session(c.app.state.engine) as db:
+        uid=db.scalar(select(User.id).where(User.login=="demo-resp"))
+    entered=Event()
+    release=Event()
+    resetting=Event()
+    original=routes.verify_password
+    def verify(encoded,password):
+        entered.set()
+        if not release.wait(3):
+            raise RuntimeError("Synthetic concurrency test timed out")
+        return original(encoded,password)
+    monkeypatch.setattr(routes,"verify_password",verify)
+    with TestClient(c.app,base_url="https://testserver") as other:
+        csrf_token=csrf(other.get("/admin/login"))
+        def attempt():
+            return other.post("/admin/login",data={"login":"demo-resp","password":"synthetic-test-password","csrf":csrf_token},follow_redirects=False)
+        def reset():
+            resetting.set()
+            return c.post(f"/admin/users/{uid}/password",data={"csrf":token,"password":"synthetic-new-password"},follow_redirects=False)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            login_future=pool.submit(attempt)
+            try:
+                assert entered.wait(3)
+                reset_future=pool.submit(reset)
+                assert resetting.wait(3)
+            finally:
+                release.set()
+            assert login_future.result(timeout=10).status_code==303
+            assert reset_future.result(timeout=10).status_code==303
+        assert other.get(f"/admin/organizations/{a}").status_code==401
+        with Session(c.app.state.engine) as db:
+            assert db.scalar(select(AuthSession).where(AuthSession.user_id==uid)) is None
+
+
+def test_concurrent_admin_disable(state):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from sqlalchemy import select,func
+    c,_=state
+    token=login(c,"demo-admin")
+    with Session(c.app.state.engine) as db:
+        first=db.scalar(select(User.id).where(User.login=="demo-admin"))
+        db.add(User(login="demo-admin-two",password_hash=hash_password("synthetic-test-password"),role="admin",active=True))
+        db.commit()
+        second=db.scalar(select(User.id).where(User.login=="demo-admin-two"))
+    with TestClient(c.app,base_url="https://testserver") as other:
+        other_token=login(other,"demo-admin-two")
+        barrier=Barrier(2,timeout=3)
+        def disable(client,uid,csrf_token):
+            barrier.wait()
+            return client.post(f"/admin/users/{uid}/toggle",data={"csrf":csrf_token,"active":"false"},follow_redirects=False).status_code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            one=pool.submit(disable,c,second,token)
+            two=pool.submit(disable,other,first,other_token)
+            assert sorted([one.result(timeout=10),two.result(timeout=10)])==[303,401]
+    with Session(c.app.state.engine) as db:
+        assert db.scalar(select(func.count()).select_from(User).where(User.role=="admin",User.active.is_(True)))==1
