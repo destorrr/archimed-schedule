@@ -172,3 +172,45 @@ def test_screen_list_switch_and_filter():
         expect(page.locator("#copy-1")).to_be_visible()
         assert not [path for path in calls if path.startswith("/api/")]
         browser.close()
+
+
+def test_directory_tabs_and_edit_dialog():
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    from playwright.sync_api import sync_playwright, expect
+    env=Environment(loader=FileSystemLoader(ROOT/"app/templates"),autoescape=select_autoescape())
+    vendor=Path(os.environ["ADMIN_VENDOR_DIR"])
+    org=SimpleNamespace(id=1,name="DEMO A")
+    building=SimpleNamespace(source_id=1,name="DEMO Корпус А",active=True)
+    room=SimpleNamespace(source_id=1,number="101",name="DEMO Кабинет",building_id=1,active=True)
+    doctor=SimpleNamespace(source_id=1,fullname="DEMO Врач",is_reception=True,active=True)
+    ctx=dict(user=SimpleNamespace(role="responsible",login="demo-resp"),csrf="synthetic",mode="DEMO",state=None,orgs=[org],buildings=[(building,SimpleNamespace(organization_id=1),None)],rooms=[(room,None)],doctors=[(doctor,SimpleNamespace(name="Терапевт"),None)],overrides={(1,1):None})
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        page=browser.new_page(viewport={"width":1440,"height":900})
+        def route(r):
+            path=r.request.url.split("http://demo.test",1)[1]
+            if path.startswith("/admin/directories"):
+                tab=path.split("tab=")[-1] if "tab=" in path else "buildings"
+                r.fulfill(body=env.get_template("directories.html").render(tab=tab,**ctx),content_type="text/html; charset=utf-8")
+            elif path in ("/static/base.css","/static/admin_tables.js"):
+                r.fulfill(body=(ROOT/"app"/path.lstrip("/")).read_bytes(),content_type="text/css" if path.endswith(".css") else "application/javascript")
+            elif path.startswith("/static/vendor/"):
+                name=path.rsplit("/",1)[1]
+                r.fulfill(body=(vendor/name).read_bytes(),content_type="text/css" if name.endswith(".css") else "font/woff2")
+            else: r.fulfill(status=404)
+        page.route("http://demo.test/**",route)
+        page.goto("http://demo.test/admin/directories")
+        expect(page.locator("tr[data-search-row]")).to_have_count(1)
+        expect(page.locator("[data-dialog]")).to_have_count(0)
+        page.get_by_role("link",name="Кабинеты 1").click()
+        page.get_by_role("searchbox").fill("101")
+        expect(page.locator("tr[data-search-row]:visible")).to_have_count(1)
+        page.locator('[data-dialog="room-1"]').click()
+        expect(page.locator("#room-1")).to_be_visible()
+        page.keyboard.press("Escape")
+        page.get_by_role("link",name="Врачи 1").click()
+        page.locator('[data-dialog="doctor-1"]').click()
+        expect(page.locator("#doctor-1")).to_be_visible()
+        expect(page.locator("#doctor-1 form")).to_have_count(1)
+        expect(page.locator('#doctor-1 input[name="organization_id"]')).to_have_value("1")
+        browser.close()
