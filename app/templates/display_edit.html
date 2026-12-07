@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Настройки экрана</title><link rel="stylesheet" href="/static/vendor/bootstrap.min.css"><link rel="stylesheet" href="/static/base.css"></head><body class="admin-page"><main class="container shadow-sm rounded-3">
+{% extends "admin_base.html" %}{% set section="screens" %}{% block title %}Настройки экрана{% endblock %}{% block head %}{% endblock %}{% block content %}
 <h1>{{ d.name }}</h1><p>{{ 'Включён' if d.enabled else 'Отключён' }}</p>
 <p><a href="/display/{{ d.slug }}">Ссылка ТВ</a> · <a href="/admin/displays/{{ d.id }}/preview">Предпросмотр расписания</a></p>
 <form method="post" action="/admin/displays/{{ d.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input class="form-control" name="name" value="{{ d.name }}" required></label><label>Ссылка <input class="form-control" name="slug" value="{{ d.slug }}" required></label>
@@ -26,4 +26,4 @@
 <form method="post" enctype="multipart/form-data" action="/admin/displays/{{ d.id }}/logo"><input type="hidden" name="csrf" value="{{ csrf }}"><label>PNG или JPEG, до 2 МБ <input type="file" name="file" accept="image/png,image/jpeg" required></label><button class="btn btn-primary">Загрузить</button></form>
 <form method="post" action="/admin/displays/{{ d.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary">{{ 'Отключить' if d.enabled else 'Включить' }}</button></form>
 <form method="post" action="/admin/displays/{{ d.id }}/copy"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Новая ссылка <input class="form-control" name="slug" required></label><button class="btn btn-primary">Копировать экран</button></form>
-<a href="/admin/organizations/{{ d.organization_id }}/displays">Назад</a></main><script src="/static/theme_picker.js" defer></script></body></html>
+<a href="/admin/organizations/{{ d.organization_id }}/displays">Назад</a>{% endblock %}{% block scripts %}<script src="/static/theme_picker.js" defer></script>{% endblock %}

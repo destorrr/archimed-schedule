@@ -24,3 +24,40 @@ form { margin: 12px 0; } label { display: block; margin: 8px 0; } input, select,
 .admin-page .setting-field { padding: .5rem; border-bottom: 1px solid #e5e7eb; }
 .admin-page #row-order-list li { padding: .4rem; border-bottom: 1px solid #e5e7eb; }
 @media (max-width: 600px) { .admin-page main { margin: 0; padding: 1rem; } }
+
+/* Shared admin workspace. All existing form endpoints remain server-authorized. */
+.admin-shell{background:#f5f7fb;color:#172033;font-size:14px;line-height:1.5;min-height:100vh}
+.admin-sidebar{position:fixed;inset:0 auto 0 0;width:232px;background:#fff;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;padding:20px 14px;overflow-y:auto}
+.admin-sidebar .brand{display:flex;align-items:center;gap:12px;padding:4px 8px 20px;color:#172033;font-weight:700;line-height:1.25;text-decoration:none}
+.brand-icon{background:#2563eb;color:#fff;border-radius:9px;width:36px;height:36px;display:grid;place-items:center;font-size:25px}
+.admin-sidebar nav{flex:1}
+.nav-caption{color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin:20px 10px 6px;font-weight:600}
+.side-link{display:flex;align-items:center;gap:10px;padding:10px;border-radius:6px;color:#475569;text-decoration:none;margin:2px 0}
+.side-link:hover,.side-link.active{background:#eaf1ff;color:#2563eb}
+.side-link.active{font-weight:600}
+.side-icon{width:20px;text-align:center;font-size:17px}
+.account{border-top:1px solid #e2e8f0;padding:14px 8px 0;overflow-wrap:anywhere}
+.account small{display:block;color:#64748b}
+.account form{margin:8px 0 0}
+.admin-shell .admin-workspace{margin:0 0 0 232px;max-width:none;min-height:100vh;padding:28px 32px;background:transparent;border:0}
+.admin-shell h1{font-size:26px;font-weight:700;margin:0 0 10px}
+.admin-shell h2{font-size:18px;font-weight:600;margin:0 0 14px}
+.admin-shell h3{font-size:16px}
+.admin-shell a{color:#2563eb}
+.admin-shell .brand{color:#172033}
+.admin-shell .side-link{color:#475569}
+.admin-shell .side-link.active{color:#2563eb}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.page-heading p{margin:0}
+.mode-label{font-size:12px;font-weight:600;color:#475569;background:#e2e8f0;padding:5px 10px;border-radius:5px}
+.overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.metric,.panel{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:18px}
+.metric span,.metric small{display:block;color:#64748b}
+.metric strong{display:block;font-size:28px;margin:6px 0;font-weight:700}
+.metric .metric-time{font-size:20px}
+.metric a{font-size:12px}
+.admin-shell .btn,.admin-shell .form-control,.admin-shell .form-select{font-size:14px}
+.admin-shell .table th{font-weight:600;color:#64748b;font-size:12px}
+.admin-shell .table td,.admin-shell .table th{padding:10px}
+@media(max-width:1100px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.admin-sidebar{position:static;width:auto}.admin-sidebar nav{display:flex;flex-wrap:wrap;gap:3px}.nav-caption{display:none}.admin-shell .admin-workspace{margin:0;padding:16px}.overview-grid{gap:8px}.account{display:flex;align-items:center;gap:8px}.account form{margin:0}}

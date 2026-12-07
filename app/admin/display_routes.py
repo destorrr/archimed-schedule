@@ -80,7 +80,7 @@ def listing(request:Request,org_id:int):
         templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id)).all()
         from datetime import datetime,timezone,timedelta
         active_ids=set(db.scalars(select(DisplayHeartbeat.display_id).where(DisplayHeartbeat.display_id.in_([d.id for d in displays if d.enabled and org.active]),DisplayHeartbeat.last_seen>=datetime.now(timezone.utc)-timedelta(seconds=45))))
-        response=page(request,"displays.html",org=org,displays=displays,templates=templates,active_ids=active_ids,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS)
+        response=page(request,"displays.html",user=user,org=org,displays=displays,templates=templates,active_ids=active_ids,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS)
         db.commit()
         return response
 
@@ -113,7 +113,7 @@ def edit(request:Request,display_id:int):
         from types import SimpleNamespace
         order_display=SimpleNamespace(organization_id=d.organization_id,filters={**d.filters,"sort":"manual"})
         order_rows=snapshot(db,order_display,include_row_ids=True)["rows"]
-        response=page(request,"display_edit.html",order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
+        response=page(request,"display_edit.html",user=user,order_rows=order_rows,d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,themes=THEMES,theme_labels=THEME_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 

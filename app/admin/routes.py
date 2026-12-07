@@ -110,14 +110,67 @@ def dashboard(request: Request):
             if exc.status_code == 401:
                 return redirect("/admin/login")
             raise
-        query = select(Organization).order_by(Organization.name)
         if user.role != "admin":
-            query = query.where(Organization.id == user.organization_id)
-        orgs = db.scalars(query).all()
-        users = db.scalars(select(User).order_by(User.login)).all() if user.role == "admin" else []
-        response = page(request, "admin.html", user=user, csrf=s.csrf, orgs=orgs, users=users)
+            dest=user.organization_id
+            db.commit()
+            return redirect(f"/admin/organizations/{dest}/displays")
+        from sqlalchemy import func
+        from app.models import Display, MisDoctor, SyncState
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        counts=dict(db.execute(select(Display.organization_id,func.count(Display.id)).group_by(Display.organization_id)).all())
+        response=page(request,"admin.html",user=user,csrf=s.csrf,orgs=orgs,counts=counts,
+            display_count=sum(counts.values()),doctor_count=db.scalar(select(func.count(MisDoctor.source_id)).where(MisDoctor.active.is_(True))),
+            state=db.get(SyncState,"schedule"),mode=request.app.state.settings.mode)
         db.commit()
         return response
+
+@router.get("/organizations")
+def organizations(request: Request):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        require_admin(user)
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        response=page(request,"organizations.html",user=user,csrf=s.csrf,orgs=orgs)
+        db.commit()
+        return response
+
+@router.get("/users")
+def users_page(request: Request):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        require_admin(user)
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        users=db.scalars(select(User).order_by(User.login)).all()
+        response=page(request,"users.html",user=user,csrf=s.csrf,orgs=orgs,users=users)
+        db.commit()
+        return response
+
+@router.get("/screens")
+def screens_index(request: Request):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        if user.role!="admin":
+            dest=user.organization_id
+            db.commit()
+            return redirect(f"/admin/organizations/{dest}/displays")
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        response=page(request,"screens_index.html",user=user,csrf=s.csrf,orgs=orgs,section="screens")
+        db.commit()
+        return response
+
+@router.get("/templates")
+def templates_index(request: Request):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        if user.role!="admin":
+            dest=user.organization_id
+            db.commit()
+            return redirect(f"/admin/organizations/{dest}/displays#templates")
+        orgs=db.scalars(select(Organization).order_by(Organization.name)).all()
+        response=page(request,"screens_index.html",user=user,csrf=s.csrf,orgs=orgs,section="templates")
+        db.commit()
+        return response
+
 
 @router.post("/logout")
 def logout(request: Request, csrf: str = Form()):
@@ -135,7 +188,7 @@ def organization(request: Request, org_id: int):
     with Session(request.app.state.engine) as db:
         user, s = current_user(db, request)
         org = scoped_organization(db, user, org_id)
-        response = page(request, "organization.html", org=org)
+        response = page(request, "organization.html", org=org, user=user, csrf=s.csrf)
         db.commit()
         return response
 
@@ -156,7 +209,7 @@ def create_org(request: Request, name: str = Form(), csrf: str = Form()):
             raise HTTPException(409, "Организация уже существует") from None
         audit(db, actor, "organization.create", org.id, org.id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/organizations")
 
 @router.post("/organizations/{org_id}/rename")
 def rename_org(request: Request, org_id: int, name: str = Form(), csrf: str = Form()):
@@ -171,7 +224,7 @@ def rename_org(request: Request, org_id: int, name: str = Form(), csrf: str = Fo
         org.name = name
         audit(db, actor, "organization.rename", org.id, org.id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/organizations")
 
 
 @router.post("/organizations/{org_id}/active")
@@ -189,7 +242,7 @@ def set_org_active(request: Request, org_id: int, active: bool = Form(), csrf: s
                     select(User.id).where(User.organization_id == org.id))))
             audit(db, actor, "organization.enable" if active else "organization.disable", org.id, org.id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/organizations")
 
 @router.post("/users")
 def create_user(request: Request, login: str = Form(), password: str = Form(),
@@ -218,7 +271,7 @@ def create_user(request: Request, login: str = Form(), password: str = Form(),
             raise HTTPException(409, "Пользователь уже существует") from None
         audit(db, actor, "user.create", user.id, org_id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/users")
 
 
 @router.post("/users/{user_id}/organization")
@@ -242,7 +295,7 @@ def reassign_user(request: Request, user_id: int, organization_id: int = Form(),
             db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
             audit(db, actor, "user.organization.to", user.id, org.id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/users")
 
 @router.post("/users/{user_id}/toggle")
 def toggle_user(request: Request, user_id: int, csrf: str = Form(), active: bool | None = Form(None)):
@@ -266,7 +319,7 @@ def toggle_user(request: Request, user_id: int, csrf: str = Form(), active: bool
             db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
             audit(db, actor, "user.enable" if desired else "user.disable", user.id, user.organization_id)
         commit(db)
-    return redirect("/admin")
+    return redirect("/admin/users")
 
 @router.post("/users/{user_id}/password")
 def reset_password(request: Request, user_id: int, password: str = Form(), csrf: str = Form()):
@@ -286,7 +339,7 @@ def reset_password(request: Request, user_id: int, password: str = Form(), csrf:
         audit(db, actor, "user.password_reset", user.id, user.organization_id)
         own_password = actor.id == user_id
         commit(db)
-    response = redirect("/admin")
+    response = redirect("/admin" if own_password else "/admin/users")
     if own_password:
         response.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https", httponly=True, samesite="strict")
     return response

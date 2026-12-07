@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Справочники</title><link rel="stylesheet" href="/static/vendor/bootstrap.min.css"><link rel="stylesheet" href="/static/base.css"></head><body class="admin-page"><main class="container shadow-sm rounded-3">
+{% extends "admin_base.html" %}{% set section="directories" %}{% block title %}Справочники{% endblock %}{% block head %}{% endblock %}{% block content %}
 <h1>Справочники · {{ mode }}</h1>
 <p>Последнее обновление: {{ state.last_success if state else 'Ещё не выполнено' }}</p>
 {% if user.role == 'admin' %}
@@ -15,4 +15,4 @@
 <h2>Врачи и ресурсы</h2>{% for d,s,setting in doctors %}<section class="card p-3 mb-3"><strong>{{ d.fullname }}</strong> · {{ s.name if s else 'Без специальности' }} · {{ 'Врач' if d.is_reception else 'Ресурс' }} · {{ 'Активен' if d.active else 'Неактивен' }}
 {% if user.role == 'admin' %}<form method="post" action="/admin/directories/doctors/{{ d.source_id }}/description"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Общее описание <input class="form-control" name="description" maxlength="300" value="{{ setting.description or '' if setting else '' }}"></label><label>Учёная степень <input class="form-control" name="degree" maxlength="100" value="{{ setting.degree or '' if setting else '' }}"></label><button class="btn btn-primary">Сохранить</button></form>{% endif %}
 {% for o in orgs %}{% if (o.id,d.source_id) in overrides %}{% set local=overrides[(o.id,d.source_id)] %}<form method="post" action="/admin/directories/doctors/{{ d.source_id }}/description"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="organization_id" value="{{ o.id }}"><label>{{ o.name }}: описание <input class="form-control" name="description" maxlength="300" value="{{ local.description or '' if local else '' }}"></label><label>Учёная степень <input class="form-control" name="degree" maxlength="100" value="{{ local.degree or '' if local else '' }}"></label><button class="btn btn-primary">Сохранить</button></form>{% endif %}{% endfor %}</section>{% endfor %}
-<a href="/admin">Назад</a></main></body></html>
+<a href="/admin">Назад</a>{% endblock %}{% block scripts %}{% endblock %}
