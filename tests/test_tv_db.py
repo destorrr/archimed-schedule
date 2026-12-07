@@ -29,6 +29,7 @@ def test_tv_api_heartbeat(state):
     assert first["enabled"] and first["style"]["rows"]==9
     assert all("doctor_id" not in row for row in first["data"]["rows"])
     assert c.post(url+"/heartbeat").status_code==204
+    assert "Получен недавний сигнал" in c.get(f"/admin/organizations/{a}/displays").text
     with Session(engine) as db:
         last=db.get(DisplayHeartbeat,did).last_seen
     assert c.post(url+"/heartbeat").status_code==204
@@ -40,6 +41,16 @@ def test_tv_api_heartbeat(state):
     assert c.post(f"/admin/displays/{did}/toggle",data={"csrf":token},follow_redirects=False).status_code==303
     disabled=c.get(url+"/snapshot").json()
     assert set(disabled)=={"enabled","version"} and not disabled["enabled"]
+    from datetime import datetime, timezone, timedelta
+    with Session(engine) as db:
+        old=datetime.now(timezone.utc)-timedelta(seconds=30)
+        db.get(DisplayHeartbeat,did).last_seen=old
+        db.commit()
+    assert c.post(url+"/heartbeat").status_code==204
+    with Session(engine) as db:
+        assert db.get(DisplayHeartbeat,did).last_seen==old
+    assert "Нет недавнего сигнала" in c.get(f"/admin/organizations/{a}/displays").text
+    assert "Получен недавний сигнал" not in c.get(f"/admin/organizations/{a}/displays").text
 
 
 def test_database_unavailable_shell(state,monkeypatch):
