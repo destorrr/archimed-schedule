@@ -1,6 +1,10 @@
 """Organization-scoped display management."""
 import json
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile, File
+from fastapi.responses import Response
+from app.display_forms import form_style, form_filters, STYLE_LABELS
+from app.display_logo import sanitize_logo, MAX_BYTES
+from app.display_snapshot import snapshot
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
@@ -61,7 +65,7 @@ def listing(request:Request,org_id:int):
         org=scoped_organization(db,user,org_id)
         displays=db.scalars(select(Display).where(Display.organization_id==org_id).order_by(Display.name)).all()
         templates=db.scalars(select(DisplayTemplate).where(DisplayTemplate.organization_id==org_id)).all()
-        response=page(request,"displays.html",org=org,displays=displays,templates=templates,csrf=s.csrf)
+        response=page(request,"displays.html",org=org,displays=displays,templates=templates,csrf=s.csrf,style_defaults=Style().model_dump(),style_labels=STYLE_LABELS)
         db.commit()
         return response
 
@@ -89,7 +93,7 @@ def edit(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         buildings,rooms,doctors,templates=choices(db,d.organization_id)
-        response=page(request,"display_edit.html",d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,filters=Filters.model_validate(d.filters).model_dump())
+        response=page(request,"display_edit.html",d=d,csrf=s.csrf,buildings=buildings,rooms=rooms,doctors=doctors,templates=templates,style=d.style,style_values=effective_style(d,get_template(db,d.organization_id,d.template_id)),style_labels=STYLE_LABELS,filters=Filters.model_validate(d.filters).model_dump())
         db.commit()
         return response
 
@@ -135,7 +139,7 @@ def copy_display(request:Request,display_id:int,csrf:str=Form(),slug:str=Form())
         if not slug_valid(slug): raise HTTPException(422,"Некорректная ссылка")
         validate_filters(db,d.organization_id,Filters.model_validate(d.filters))
         get_template(db,d.organization_id,d.template_id)
-        new=Display(organization_id=d.organization_id,name=(d.name+" — копия")[:200],slug=slug,enabled=False,style=dict(d.style),filters=dict(d.filters),template_id=d.template_id)
+        new=Display(organization_id=d.organization_id,name=(d.name+" — копия")[:200],slug=slug,enabled=False,style=dict(d.style),filters=dict(d.filters),template_id=d.template_id,logo=d.logo)
         db.add(new)
         from sqlalchemy.exc import IntegrityError
         try: db.flush()
@@ -184,6 +188,66 @@ def preview(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         style=effective_style(d,get_template(db,d.organization_id,d.template_id))
-        response=page(request,"display_preview.html",style=style,preview=True,enabled=True)
+        response=page(request,"display_preview.html",style=style,preview=True,enabled=True,data=snapshot(db,d),logo_url=f"/admin/displays/{d.id}/logo" if d.logo else None)
         db.commit()
         return response
+
+
+@router.post("/displays/{display_id}/form")
+async def save_form(request:Request,display_id:int):
+    async with request.form(max_fields=5000) as form:
+        with Session(request.app.state.engine) as db:
+            user,s=current_user(db,request)
+            get_display(db,user,display_id)
+            csrf_check(s,str(form.get("csrf","")))
+        try:
+            style=form_style(form,overrides=True)
+            filters=form_filters(form)
+        except (ValueError,TypeError):
+            raise HTTPException(422,"Некорректные настройки") from None
+        return save(request,display_id,str(form.get("csrf","")),str(form.get("name","")),str(form.get("slug","")),json.dumps(style),filters.model_dump_json(),str(form.get("template_id","")))
+
+@router.post("/organizations/{org_id}/templates/form")
+async def create_template_form(request:Request,org_id:int):
+    async with request.form() as form:
+        try: style=form_style(form)
+        except (ValueError,TypeError): raise HTTPException(422,"Некорректное оформление") from None
+        return create_template(request,org_id,str(form.get("csrf","")),str(form.get("name","")),json.dumps(style))
+
+@router.post("/templates/{template_id}/form")
+async def update_template_form(request:Request,template_id:int):
+    async with request.form() as form:
+        try: style=form_style(form)
+        except (ValueError,TypeError): raise HTTPException(422,"Некорректное оформление") from None
+        return update_template(request,template_id,str(form.get("csrf","")),str(form.get("name","")),json.dumps(style))
+
+@router.post("/displays/{display_id}/logo")
+def upload_logo(request:Request,display_id:int,csrf:str=Form(),file:UploadFile=File()):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        d=get_display(db,user,display_id)
+        csrf_check(s,csrf)
+        try: d.logo=sanitize_logo(file.file.read(MAX_BYTES+1))
+        except ValueError as exc: raise HTTPException(422,str(exc)) from None
+        audit(db,user,"display.logo",d.id,d.organization_id)
+        commit(db)
+    return redirect(f"/admin/displays/{display_id}")
+
+@router.post("/displays/{display_id}/logo/remove")
+def remove_logo(request:Request,display_id:int,csrf:str=Form()):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        d=get_display(db,user,display_id)
+        csrf_check(s,csrf)
+        d.logo=None
+        audit(db,user,"display.logo.remove",d.id,d.organization_id)
+        commit(db)
+    return redirect(f"/admin/displays/{display_id}")
+
+@router.get("/displays/{display_id}/logo")
+def admin_logo(request:Request,display_id:int):
+    with Session(request.app.state.engine) as db:
+        user,s=current_user(db,request)
+        d=get_display(db,user,display_id)
+        if not d.logo: raise HTTPException(404,"Логотип не найден")
+        return Response(d.logo,media_type="image/png",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})

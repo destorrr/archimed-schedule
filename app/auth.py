@@ -74,7 +74,7 @@ def session_for(db, request, authenticated=False):
     return s
 
 def csrf_check(session, supplied):
-    if not session or not secrets.compare_digest(session.csrf, supplied):
+    if not session or not isinstance(supplied,str) or not supplied.isascii() or not secrets.compare_digest(session.csrf, supplied):
         raise HTTPException(403, "Недействительный защитный токен")
 
 def current_user(db, request):

@@ -2,7 +2,7 @@
 <h1>Экраны — {{ org.name }}</h1>
 <ul>{% for d in displays %}<li><a href="/admin/displays/{{ d.id }}">{{ d.name }}</a> · {{ 'Включён' if d.enabled else 'Отключён' }} · <a href="/display/{{ d.slug }}">Ссылка ТВ</a></li>{% endfor %}</ul>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" required maxlength="200"></label><label>Ссылка (латиница, цифры, дефис) <input name="slug" required maxlength="100"></label><button>Создать экран</button></form>
-<h2>Шаблоны оформления</h2>
-{% for t in templates %}<form method="post" action="/admin/templates/{{ t.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" value="{{ t.name }}" required></label><label>Оформление JSON <textarea name="style_json" rows="8">{{ t.style|tojson }}</textarea></label><button>Сохранить шаблон</button></form>{% endfor %}
-<form method="post" action="/admin/organizations/{{ org.id }}/templates"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" required></label><label>Оформление JSON <textarea name="style_json">{}</textarea></label><button>Создать шаблон</button></form>
+<h2>Шаблоны оформления</h2>{% from 'style_fields.html' import fields %}
+{% for t in templates %}<form method="post" action="/admin/templates/{{ t.id }}/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" value="{{ t.name }}" required></label>{{ fields(t.style,style_labels) }}<button>Сохранить шаблон</button></form>{% endfor %}
+<form method="post" action="/admin/organizations/{{ org.id }}/templates/form"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название <input name="name" required></label>{{ fields(style_defaults,style_labels) }}<button>Создать шаблон</button></form>
 <a href="/admin/organizations/{{ org.id }}">Назад</a></main></body></html>

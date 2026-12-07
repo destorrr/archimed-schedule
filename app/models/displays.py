@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Integer, String, LargeBinary
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models import Base
@@ -20,3 +20,4 @@ class Display(Base):
     template_id: Mapped[int | None] = mapped_column(ForeignKey("display_templates.id"))
     style: Mapped[dict] = mapped_column(JSONB)
     filters: Mapped[dict] = mapped_column(JSONB)
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary)
