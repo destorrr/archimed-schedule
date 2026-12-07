@@ -1,0 +1,9 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Синхронизация</title><link rel="stylesheet" href="/static/base.css"></head><body><main>
+<h1>Синхронизация расписания · DEMO</h1>
+<p>Реальная МИС не подключена.</p>
+{% if state %}<p>Последняя успешная загрузка (UTC): {{ state.last_success }}. Период: {{ state.start_date }} — {{ state.end_date }}.</p>{% if user.role == 'admin' %}<p>Смен: {{ state.row_count }}</p>{% endif %}{% else %}<p>Первая успешная загрузка ещё не выполнена.</p>{% endif %}
+{% if user.role == 'admin' %}
+<form method="post" action="/admin/sync"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Синхронизировать сейчас</button><button name="simulate_failure" value="true">Имитировать сбой DEMO</button></form>
+<form method="post" action="/admin/sync/interval"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Интервал (секунд) <input name="seconds" type="number" min="15" max="3600" required></label><button>Сохранить</button></form>
+<h2>Последние запуски</h2><table><thead><tr><th>Время (UTC)</th><th>Статус</th><th>Смены</th></tr></thead><tbody>{% for run in runs %}<tr><td>{{ run.finished_at }}</td><td>{{ 'Успешно' if run.status == 'success' else 'Ошибка' }}</td><td>{{ run.row_count if run.row_count is not none else '—' }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}<a href="/admin">Назад</a></main></body></html>

@@ -55,3 +55,5 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(100))
     object_id: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+from app.models.schedule import MisSchedule, SyncState, SyncRun
