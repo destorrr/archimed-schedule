@@ -19,7 +19,10 @@ def test_tv_api_heartbeat(state):
         d=Display(organization_id=a,name="DEMO TV",slug="demo-tv",enabled=True,style={},filters={"buildings":[1]})
         db.add(d);db.flush();did=d.id;db.commit()
     token=login(c,"demo-resp")
-    assert c.get(f"/admin/displays/{did}/preview").status_code==200
+    preview=c.get(f"/admin/displays/{did}/preview")
+    assert preview.status_code==200 and 'data-preview="true"' in preview.text
+    assert "/static/tv.js" in preview.text
+    assert "Предпросмотр сохранённых настроек" in preview.text
     with Session(engine) as db: assert db.get(DisplayHeartbeat,did) is None
     url="/api/displays/demo-tv"
     first=c.get(url+"/snapshot").json()

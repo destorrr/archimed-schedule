@@ -208,7 +208,12 @@ def preview(request:Request,display_id:int):
         user,s=current_user(db,request)
         d=get_display(db,user,display_id)
         style=effective_style(d,get_template(db,d.organization_id,d.template_id))
-        response=page(request,"display_preview.html",style=style,preview=True,enabled=True,data=snapshot(db,d),logo_url=f"/admin/displays/{d.id}/logo" if d.logo else None)
+        from integration.archimed.source import clinic_today
+        today=clinic_today()
+        initial={"enabled":True,"version":"preview","date":today.isoformat(),
+                 "style":style,"data":snapshot(db,d,today),
+                 "logo_url":f"/admin/displays/{d.id}/logo" if d.logo else None}
+        response=page(request,"tv.html",initial=initial,slug=d.slug,preview=True,display_id=d.id)
         db.commit()
         return response
 

@@ -4,6 +4,7 @@
 var root=document.getElementById("board"), slug=root.getAttribute("data-slug"),
     current=JSON.parse(document.getElementById("initial").textContent), page=0, timer=null,
     clock=null, disconnected=false;
+var preview=root.getAttribute("data-preview")==="true";
 var cacheKey="archimed-schedule:v1:"+slug;
 function usable(value){
     return value&&value.enabled===true&&typeof value.version==="string"&&value.style&&
@@ -79,10 +80,10 @@ function poll(){
         setTimeout(poll,15000);
     });
 }
-if(current.unavailable===true){
+if(!preview&&current.unavailable===true){
     disconnected=true;
     var cached=recover();
     if(cached)current=cached;
-}else remember(current);
-render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);poll();
+}else if(!preview)remember(current);
+render();rotate();setInterval(function(){if(clock)clock.textContent=clinicClock();},1000);if(!preview)poll();
 }());
