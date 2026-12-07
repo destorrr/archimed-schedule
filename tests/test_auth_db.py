@@ -326,9 +326,8 @@ def test_successful_login_resets_counter(state):
 
 
 def test_ip_limit_counts_failures_across_logins(state):
-    from app.auth import IP_LIMIT
     c,_=state
     token=csrf(c.get("/admin/login"))
-    for i in range(IP_LIMIT):
+    for i in range(30):
         assert c.post("/admin/login",data={"login":f"unknown-{i}","password":"wrong","csrf":token}).status_code==401
     assert c.post("/admin/login",data={"login":"demo-admin","password":"synthetic-test-password","csrf":token}).status_code==429

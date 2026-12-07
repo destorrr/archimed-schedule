@@ -15,6 +15,7 @@ COOKIE = "schedule_session"
 IDLE = timedelta(minutes=30)
 WINDOW = timedelta(minutes=15)
 LIMIT = 5
+IP_LIMIT = 30
 hasher = PasswordHasher()
 DUMMY = hasher.hash(secrets.token_hex(32))
 
@@ -103,15 +104,28 @@ def scoped_organization(db, user, org_id):
         raise HTTPException(404, "Организация не найдена")
     return org
 
-def consume_attempt(db, key):
-    """Atomic fixed-window limiter. Commit before verifying a password."""
+def check_login_limit(db, ip_key, login_key):
+    """Check failed attempts under the existing account transaction lock."""
     moment = now()
     db.execute(delete(LoginThrottle).where(LoginThrottle.expires_at <= moment))
-    stmt = insert(LoginThrottle).values(key=key, attempts=1, expires_at=moment + WINDOW)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[LoginThrottle.key],
-        set_={"attempts": LoginThrottle.attempts + 1},
-    ).returning(LoginThrottle.attempts)
-    attempts = db.execute(stmt).scalar_one()
+    for key, limit in ((ip_key, IP_LIMIT), (login_key, LIMIT)):
+        if key:
+            row = db.get(LoginThrottle, key)
+            if row and row.attempts >= limit:
+                raise HTTPException(429, "Слишком много попыток. Повторите позже.")
+
+
+def record_login_failure(db, ip_key, login_key):
+    for key in (ip_key, login_key):
+        if key:
+            stmt = insert(LoginThrottle).values(key=key, attempts=1, expires_at=now() + WINDOW)
+            db.execute(stmt.on_conflict_do_update(
+                index_elements=[LoginThrottle.key],
+                set_={"attempts": LoginThrottle.attempts + 1},
+            ))
     db.commit()
-    return attempts <= LIMIT
+
+
+def clear_login_failures(db, login_key):
+    if login_key:
+        db.execute(delete(LoginThrottle).where(LoginThrottle.key == login_key))
