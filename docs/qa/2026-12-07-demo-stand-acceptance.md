@@ -61,6 +61,8 @@
 
 ## 3. Замечания к исправлению (для другой модели)
 
+Каждый пункт вынесен отдельным issue: D1 [#26](https://github.com/destorrr/archimed-schedule/issues/26), D2 [#27](https://github.com/destorrr/archimed-schedule/issues/27), D3 [#28](https://github.com/destorrr/archimed-schedule/issues/28), D4 [#29](https://github.com/destorrr/archimed-schedule/issues/29), D5 [#30](https://github.com/destorrr/archimed-schedule/issues/30), D6 [#31](https://github.com/destorrr/archimed-schedule/issues/31), D7 [#32](https://github.com/destorrr/archimed-schedule/issues/32).
+
 ### D1. Админка недоступна по HTTP через опубликованный порт Docker — блокирует сценарий из README (важное)
 
 `secure_request()` в `app/auth.py` разрешает HTTP только при `demo_http=true` **и** `request.client.host in ("127.0.0.1","::1","testclient")`.
