@@ -1,0 +1,15 @@
+# Optional local overlay. Never publish images containing organization-specific CA.
+services:
+  schedule-app:
+    build:
+      target: production-ca
+      secrets:
+        - mis_ca
+  schedule-sync:
+    build:
+      target: production-ca
+      secrets:
+        - mis_ca
+secrets:
+  mis_ca:
+    file: ${MIS_CA_FILE:?Set MIS_CA_FILE to the trusted root certificate}
