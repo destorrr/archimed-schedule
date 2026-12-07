@@ -1,10 +1,11 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Синхронизация</title><link rel="stylesheet" href="/static/base.css"></head><body><main>
-<h1>Синхронизация расписания · DEMO</h1>
-<p>Реальная МИС не подключена.</p>
+<h1>Синхронизация расписания · {{ mode }}</h1>
+{% if mode=='DEMO' %}<p>Реальная МИС не подключена.</p>{% endif %}
 {% if state %}<p>Последняя успешная загрузка (UTC): {{ state.last_success }}. Период: {{ state.start_date }} — {{ state.end_date }}.</p>{% if user.role == 'admin' %}<p>Смен: {{ state.row_count }}</p>{% endif %}{% else %}<p>Первая успешная загрузка ещё не выполнена.</p>{% endif %}
 {% if user.role == 'admin' %}
-<form method="post" action="/admin/sync"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Синхронизировать сейчас</button><button name="simulate_failure" value="true">Имитировать сбой DEMO</button></form>
+<form method="post" action="/admin/sync"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Синхронизировать сейчас</button>{% if mode=="DEMO" %}<button name="simulate_failure" value="true">Имитировать сбой DEMO</button>{% endif %}</form>
 <form method="post" action="/admin/sync/interval"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Интервал (секунд) <input name="seconds" type="number" min="15" max="3600" required></label><button>Сохранить</button></form>
+{% if mode=="PRODUCTION" %}<form method="post" action="/admin/sync/check-mis"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Проверить связь с МИС</button></form><p>{{ mis_check.value if mis_check else "Проверка ещё не выполнялась" }}</p>{% endif %}
 <h2>Хранение журналов</h2>
 <form method="post" action="/admin/sync/retention"><input type="hidden" name="csrf" value="{{ csrf }}">
 {% for key,days in retention.items() %}<label>{{ retention_labels[key] }} (дней) <input name="{{ 'audit_days' if key=='audit' else key }}" type="number" min="1" max="3650" value="{{ days }}" required></label>{% endfor %}<button>Сохранить сроки</button></form>

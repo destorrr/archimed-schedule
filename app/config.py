@@ -13,12 +13,16 @@ class Settings:
     db_name: str = "schedule"
     db_user: str = "schedule"
     demo_http: bool = False
+    production_approved: bool = False
     db_password: str = field(default="", repr=False)
 
     def __post_init__(self):
-        # Fail closed until the read-only adapter is implemented.
-        if self.mode != "DEMO":
-            raise ValueError("Пока доступен только DEMO")
+        if self.mode not in ("DEMO","PRODUCTION"):
+            raise ValueError("Допустимы DEMO и PRODUCTION")
+        if self.mode=="PRODUCTION" and (not self.production_approved or self.demo_http or self.db_name!="schedule_production"):
+            raise ValueError("PRODUCTION требует явного допуска, отдельной БД schedule_production и HTTPS") 
+        if self.mode=="DEMO" and self.db_name=="schedule_production":
+            raise ValueError("DEMO не может использовать production БД")
         if not self.db_password:
             raise ValueError("POSTGRES_PASSWORD обязателен")
         if not 1 <= self.db_port <= 65535:
@@ -35,6 +39,7 @@ class Settings:
     @classmethod
     def from_env(cls):
         return cls(
+            production_approved=os.getenv("MIS_PRODUCTION_APPROVED","false")=="true",
             demo_http=os.getenv("DEMO_HTTP", "false").lower() == "true",
             mode=os.getenv("APP_MODE", "DEMO").upper(),
             db_host=os.getenv("DB_HOST", "schedule-db"),

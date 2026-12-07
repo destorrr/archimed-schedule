@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.retention import cleanup
-from app.db import build_engine
+from app.db import build_engine, enforce_mode
+from integration.archimed.runtime import sources
 from app.models import MisSchedule, SyncRun, SyncState, SystemSetting, MisDoctor, MisRoom, MisBuilding
 from integration.archimed.directories import DemoDirectories, sync_directories, due
 from integration.archimed.source import DemoSource, clinic_today, validate, window
@@ -79,19 +80,22 @@ def main():
     parser.add_argument("--simulate-failure", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    engine = build_engine(Settings.from_env())
+    settings=Settings.from_env()
+    schedule_source,directory_source=sources(settings,args.simulate_failure)
+    engine = build_engine(settings)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     failures = 0
     try:
+        enforce_mode(engine,settings)
         while not stop.is_set():
             try:
                 if due(engine):
-                    sync_directories(engine, DemoDirectories(), trigger="scheduled")
+                    sync_directories(engine, directory_source, trigger="scheduled")
             except Exception:
                 log.warning("Справочники недоступны")
-            result = run_once(engine, DemoSource(args.simulate_failure),
+            result = run_once(engine, schedule_source,
                               trigger="manual" if args.once else "scheduled")
             if args.once:
                 return 0 if result == "success" else 1

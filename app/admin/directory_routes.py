@@ -144,7 +144,9 @@ def refresh(request:Request,csrf:str=Form()):
         csrf_check(s,csrf)
         audit(db,user,"directories.refresh",None)
         db.commit()
-    result=sync_directories(request.app.state.engine,DemoDirectories(),"manual")
+    from integration.archimed.runtime import sources
+    _,source=sources(request.app.state.settings)
+    result=sync_directories(request.app.state.engine,source,"manual")
     if result!="success":
         raise HTTPException(409 if result=="busy" else 503,"Обновление справочников не выполнено")
     return redirect("/admin/directories")

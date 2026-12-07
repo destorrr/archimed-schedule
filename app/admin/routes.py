@@ -226,19 +226,19 @@ def reset_password(request: Request, user_id: int, password: str = Form(), csrf:
 
 @router.get("/sync")
 def sync_status(request: Request):
-    from app.models import SyncRun, SyncState
+    from app.models import SyncRun, SyncState, SystemSetting
     with Session(request.app.state.engine) as db:
         user, s = current_user(db, request)
         state = db.get(SyncState, "schedule")
         runs = db.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all() if user.role == "admin" else []
         from app.retention import settings, LABELS
-        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS)
+        response = page(request, "sync.html", user=user, csrf=s.csrf, state=state, runs=runs, retention=settings(db) if user.role=="admin" else {}, retention_labels=LABELS, mode=request.app.state.settings.mode, mis_check=db.get(SystemSetting,"mis_preflight_status") if user.role=="admin" else None)
         db.commit()
         return response
 
 @router.post("/sync")
 def manual_sync(request: Request, csrf: str = Form(), simulate_failure: str = Form("false")):
-    from integration.archimed.source import DemoSource
+    from integration.archimed.runtime import sources
     from integration.archimed.sync import run_once
     with Session(request.app.state.engine) as db:
         actor, s = current_user(db, request)
@@ -246,7 +246,11 @@ def manual_sync(request: Request, csrf: str = Form(), simulate_failure: str = Fo
         csrf_check(s, csrf)
         audit(db, actor, "sync.manual", None)
         db.commit()
-    result = run_once(request.app.state.engine, DemoSource(simulate_failure == "true"), trigger="manual")
+    try:
+        source,_=sources(request.app.state.settings,simulate_failure=="true")
+    except ValueError:
+        raise HTTPException(422,"Недопустимый режим синхронизации") from None
+    result = run_once(request.app.state.engine, source, trigger="manual")
     if result == "busy":
         raise HTTPException(409, "Синхронизация уже выполняется")
     return redirect("/admin/sync")
@@ -283,5 +287,32 @@ def update_retention(request: Request, csrf: str = Form(), sync: int = Form(), e
             stmt=insert(SystemSetting).values(key="retention_"+key+"_days",value=str(days))
             db.execute(stmt.on_conflict_do_update(index_elements=["key"],set_={"value":str(days)}))
         audit(db,actor,"retention.update",None)
+        db.commit()
+    return redirect("/admin/sync")
+
+
+@router.post("/sync/check-mis")
+def check_mis(request:Request,csrf:str=Form()):
+    from integration.archimed.connection import MisConnection
+    from integration.archimed.preflight import check
+    from app.models import SystemSetting
+    from sqlalchemy.dialects.postgresql import insert
+    with Session(request.app.state.engine) as db:
+        actor,s=current_user(db,request)
+        require_admin(actor)
+        csrf_check(s,csrf)
+        if request.app.state.settings.mode!="PRODUCTION":
+            raise HTTPException(403,"Проверка МИС в DEMO запрещена")
+        audit(db,actor,"mis.check",None)
+        db.commit()
+    try:
+        check(MisConnection.from_env().connect)
+        result="Успешно"
+    except Exception:
+        result="Ошибка подключения или чтения"
+    value=now().isoformat()+" · "+result
+    with Session(request.app.state.engine) as db:
+        stmt=insert(SystemSetting).values(key="mis_preflight_status",value=value)
+        db.execute(stmt.on_conflict_do_update(index_elements=["key"],set_={"value":value}))
         db.commit()
     return redirect("/admin/sync")

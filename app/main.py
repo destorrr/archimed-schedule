@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 from app.config import Settings
 from app.admin.routes import router as admin_router
 from app.admin.directory_routes import router as directory_router
-from app.db import build_engine, database_ready
+from app.db import build_engine, database_ready, enforce_mode
 from app.admin.display_routes import router as display_admin_router
 from app.display_routes import router as display_router
 
@@ -24,6 +24,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings or Settings.from_env()
         app.state.engine = build_engine(app.state.settings)
         try:
+            if app.state.settings.mode=="PRODUCTION":
+                from integration.archimed.runtime import sources
+                sources(app.state.settings)
+                enforce_mode(app.state.engine,app.state.settings)
+            elif database_ready(app.state.engine):
+                enforce_mode(app.state.engine,app.state.settings)
             yield
         finally:
             app.state.engine.dispose()
@@ -60,7 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
-        return templates.TemplateResponse(request=request, name="index.html")
+        return templates.TemplateResponse(request=request, name="index.html",context={"mode":request.app.state.settings.mode})
 
     @app.get("/health/live")
     def live():

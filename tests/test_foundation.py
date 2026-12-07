@@ -13,7 +13,7 @@ def test_settings_require_password():
 
 
 def test_production_is_blocked():
-    with pytest.raises(ValueError, match="DEMO"):
+    with pytest.raises(ValueError, match="PRODUCTION"):
         Settings(mode="PRODUCTION", db_password="synthetic")
 
 
