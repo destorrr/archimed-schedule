@@ -16,6 +16,7 @@ router = APIRouter(prefix="/admin")
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
 
 def page(request, name, **context):
+    context.setdefault("mode", request.app.state.settings.mode)
     response = templates.TemplateResponse(request=request, name=name, context=context)
     response.headers["Cache-Control"] = "no-store"
     return response

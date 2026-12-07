@@ -20,7 +20,7 @@ def snapshot(db,display,today=None,*,include_row_ids=False):
     days=[first+timedelta(days=i) for i in range(1 if f.mode=="today" else 7)]
     days=[d for d in days if d.weekday() in f.days]
     state=db.get(SyncState,"schedule")
-    result={"days":[{"label":d.strftime("%d.%m"),"today":d==today,"covered":bool(state and state.start_date<=d<=state.end_date)} for d in days],
+    result={"days":[{"label":d.strftime("%d.%m"),"weekday":("Пн","Вт","Ср","Чт","Пт","Сб","Вс")[d.weekday()],"today":d==today,"covered":bool(state and state.start_date<=d<=state.end_date)} for d in days],
         "rows":[],"status":"pending" if not state else "empty","updated":state.last_success.isoformat() if state else None}
     if state and not all(d["covered"] for d in result["days"]): result["status"]="partial"
     if not state or not days or not f.buildings: return result

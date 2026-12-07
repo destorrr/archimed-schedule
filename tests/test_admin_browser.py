@@ -69,6 +69,7 @@ def test_admin_shell_navigation():
         page.route("http://demo.test/**",route)
         page.goto("http://demo.test/admin")
         expect(page.get_by_role("heading",name="Обзор системы")).to_be_visible()
+        expect(page.locator(".account-mode")).to_have_text("Режим: DEMO")
         expect(page.locator("nav a[aria-current=page]")).to_contain_text("Главная")
         assert page.locator(".admin-sidebar").bounding_box()["width"]==232
         assert page.locator(".admin-workspace").bounding_box()["x"]>=232

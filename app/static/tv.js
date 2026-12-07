@@ -60,6 +60,7 @@ function render(){
     var head=node("tr",node("thead",table));node("th",head,"Кабинет");node("th",head,"Врач / специальность");
     for(j=0;j<d.days.length;j++){
         var day=d.days[j],th=node("th",head,daily?"Время приёма":day.label);
+        if(!daily&&day.weekday)node("small",th,day.weekday).className="weekday";
         if(!daily&&s.highlight_today&&day.today){th.className="today-head";th.style.background=s.accent_heading||"#21698c";th.style.color=contrast(s.accent_heading||"#21698c");}
     }
     var body=node("tbody",table);
