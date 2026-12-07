@@ -42,7 +42,7 @@ jobs:
           docker compose stop schedule-sync
           docker compose exec -T -u root schedule-app pip install pytest httpx
           docker compose cp tests schedule-app:/tmp/tests
-          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py /tmp/tests/test_displays_db.py /tmp/tests/test_tv_db.py /tmp/tests/test_retention_db.py
+          docker compose exec -T -e RUN_AUTH_DB_TESTS=1 schedule-app python -m pytest -q /tmp/tests/test_auth_db.py /tmp/tests/test_sync_db.py /tmp/tests/test_directories_db.py /tmp/tests/test_displays_db.py /tmp/tests/test_tv_db.py /tmp/tests/test_retention_db.py /tmp/tests/test_acceptance_db.py
       - name: Backup and non-destructive restore rehearsal
         run: |
           bash -n scripts/backup.sh scripts/restore-check.sh
@@ -50,12 +50,32 @@ jobs:
           bash scripts/backup.sh
           bash scripts/restore-check.sh "$BACKUP_DIR/archimed-$(date -u +%Y%m%d).dump"
           rm -rf -- "$BACKUP_DIR"
+      - name: Twenty simultaneous DEMO screens
+        run: |
+          docker compose exec -T -e PYTHONPATH=/app schedule-app python /tmp/tests/load_tv.py seed
+          python tests/load_tv.py run
+      - name: Restart application and database
+        run: |
+          docker compose restart schedule-db
+          docker compose restart schedule-app
+          docker compose up -d --wait --wait-timeout 180 schedule-db schedule-app
+          curl --fail --silent http://127.0.0.1:8000/api/displays/demo-load-0/snapshot | python -c 'import json,sys; d=json.load(sys.stdin); assert d["enabled"] and d["data"]["rows"]'
       - name: Diagnostics
         if: failure()
         run: docker compose ps && docker compose logs --tail=100
       - name: Cleanup
         if: always()
         run: docker compose down -v
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
