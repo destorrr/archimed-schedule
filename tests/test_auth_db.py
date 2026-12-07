@@ -172,3 +172,29 @@ def test_admin_local_assets_and_status(state):
     assert '/static/vendor/htmx.min.js' in response.text
     for path in ("bootstrap.min.css","htmx.min.js","bootstrap-LICENSE.txt","htmx-LICENSE.txt"):
         assert c.get("/static/vendor/"+path).status_code==200
+
+
+def test_admin_activity_and_self_password_reset(state):
+    from sqlalchemy import select
+    c,(a,b)=state
+    token=login(c,"demo-admin")
+    with Session(c.app.state.engine) as db:
+        own=db.scalar(select(User.id).where(User.login=="demo-admin"))
+        db.add(User(login="demo-admin-two",password_hash=hash_password("synthetic-test-password"),role="admin",active=True))
+        db.commit()
+        second=db.scalar(select(User.id).where(User.login=="demo-admin-two"))
+    assert c.post(f"/admin/users/{own}/toggle",data={"csrf":token,"active":"false"}).status_code==403
+    with TestClient(c.app,base_url="https://testserver") as other:
+        login(other,"demo-admin-two")
+        path=f"/admin/users/{second}/toggle"
+        assert c.post(path,data={"csrf":"bad","active":"false"}).status_code==403
+        assert c.post(path,data={"csrf":token,"active":"false"},follow_redirects=False).status_code==303
+        assert other.get(f"/admin/organizations/{a}").status_code==401
+        assert c.post(path,data={"csrf":token,"active":"false"},follow_redirects=False).status_code==303
+        assert c.post(path,data={"csrf":token,"active":"true"},follow_redirects=False).status_code==303
+        assert other.get(f"/admin/organizations/{a}").status_code==401
+        login(other,"demo-admin-two")
+    response=c.post(f"/admin/users/{own}/password",data={"csrf":token,"password":"synthetic-new-password"},follow_redirects=False)
+    assert response.status_code==303
+    assert "Max-Age=0" in response.headers["set-cookie"]
+    assert c.get(f"/admin/organizations/{a}").status_code==401

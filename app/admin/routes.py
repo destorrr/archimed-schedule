@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -229,19 +229,26 @@ def reassign_user(request: Request, user_id: int, organization_id: int = Form(),
     return redirect("/admin")
 
 @router.post("/users/{user_id}/toggle")
-def toggle_user(request: Request, user_id: int, csrf: str = Form()):
+def toggle_user(request: Request, user_id: int, csrf: str = Form(), active: bool | None = Form(None)):
     with Session(request.app.state.engine) as db:
+        # Serialize account state changes before reading the acting user.
+        db.execute(text("SELECT pg_advisory_xact_lock(732002)"))
         actor, s = current_user(db, request)
         require_admin(actor)
         csrf_check(s, csrf)
         user = db.get(User, user_id)
         if not user:
             raise HTTPException(404, "Пользователь не найден")
-        if user.role == "admin":
-            raise HTTPException(403, "Отключение администраторов через интерфейс не предусмотрено")
-        user.active = not user.active
-        db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
-        audit(db, actor, "user.toggle", user.id, user.organization_id)
+        desired = not user.active if active is None else active
+        if user.role == "admin" and not desired:
+            if user.id == actor.id:
+                raise HTTPException(403, "Нельзя отключить собственную учётную запись")
+            if user.active and not db.scalar(select(User.id).where(User.role == "admin", User.active.is_(True), User.id != user.id).limit(1)):
+                raise HTTPException(409, "Нельзя отключить последнего администратора")
+        if user.active != desired:
+            user.active = desired
+            db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+            audit(db, actor, "user.enable" if desired else "user.disable", user.id, user.organization_id)
         commit(db)
     return redirect("/admin")
 
@@ -260,9 +267,10 @@ def reset_password(request: Request, user_id: int, password: str = Form(), csrf:
             raise HTTPException(422, str(exc)) from None
         db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
         audit(db, actor, "user.password_reset", user.id, user.organization_id)
+        own_password = actor.id == user_id
         commit(db)
     response = redirect("/admin")
-    if actor.id == user_id:
+    if own_password:
         response.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https", httponly=True, samesite="strict")
     return response
 
