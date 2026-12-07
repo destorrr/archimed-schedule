@@ -1,0 +1,4 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Расписание врачей</title><link rel="stylesheet" href="/static/tv.css"></head><body>
+<div id="board" data-slug="{{ slug }}">
+{% if initial.enabled %}<h1>{{ initial.style.heading }}</h1>{% for row in initial.data.rows[:initial.style.rows] %}<p>{{ row.doctor }} — {{ row.room }}</p>{% endfor %}{% else %}<h1>Информационное табло временно недоступно</h1>{% endif %}
+</div><script type="application/json" id="initial">{{ initial|tojson }}</script><script src="/static/tv.js"></script></body></html>

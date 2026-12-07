@@ -1,4 +1,5 @@
-from sqlalchemy import Boolean, ForeignKey, Integer, String, LargeBinary
+from datetime import datetime
+from sqlalchemy import Boolean, ForeignKey, Integer, String, LargeBinary, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models import Base
@@ -21,3 +22,8 @@ class Display(Base):
     style: Mapped[dict] = mapped_column(JSONB)
     filters: Mapped[dict] = mapped_column(JSONB)
     logo: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+class DisplayHeartbeat(Base):
+    __tablename__ = "display_heartbeats"
+    display_id: Mapped[int] = mapped_column(ForeignKey("displays.id",ondelete="CASCADE"),primary_key=True)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
