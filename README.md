@@ -15,6 +15,7 @@
 - [Развёртывание](docs/deployment.md)
 - [Тестирование](docs/testing.md)
 - [План разработки](docs/roadmap.md)
+- [Текущий прогресс и передача контекста](docs/progress.md)
 - [ADR](docs/adr/README.md)
 - [Правила для агентов](AGENTS.md)
 
